@@ -15,7 +15,8 @@ def test_health():
 def test_demo_page_is_served():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Card Fraud Risk Scoring" in response.text
+    assert "Kart ödənişlərinin yoxlanması" in response.text
+    assert "Card Fraud Risk Scoring" in client.get("/first-model").text
 
 
 def test_predict_returns_probability():
@@ -38,3 +39,24 @@ def test_minimal_payload_is_accepted():
 def test_invalid_amount_is_rejected():
     response = client.post("/predict", json={"amt": -10})
     assert response.status_code == 422
+
+
+def test_dashboard_numbers_are_consistent():
+    d = client.get("/dashboard-data").json()
+    stopped = [c["stopped_usd"] for c in d["curve"]]
+    assert stopped == sorted(stopped) and stopped[-1] < d["fraud_usd"]                   # more checks stop more money
+    assert all(c["stopped_usd"] > 5 * c["random_usd"] for c in d["curve"])
+    assert all(c["fraud_found"] + c["honest_checked"] == c["reviews"] for c in d["curve"])
+    one_percent = next(c for c in d["curve"] if c["share"] == 0.01)
+    assert abs(one_percent["stopped_usd"] / d["fraud_usd"] - d["metrics"]["Explainable LightGBM"]["stopped"]) < 0.001
+
+
+def test_the_queue_is_sorted_and_scored_live():
+    d = client.get("/dashboard-data").json()
+    priority = [p["result"]["review_priority"] for p in d["queue"]]
+    assert priority == sorted(priority, reverse=True) and len(priority) == 10
+    assert 0 < sum(p["is_fraud"] for p in d["queue"]) < 10
+
+
+def test_fonts_are_served():
+    assert client.get("/fonts/onest-cyrillic-wght-normal.woff2").status_code == 200

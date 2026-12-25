@@ -10,6 +10,8 @@ models/*
 !models/lightgbm.txt
 !models/preprocessor.joblib
 !models/api_config.json
+!models/explainable.txt
+!models/explainable.json
 
 # Secrets and local settings
 .env

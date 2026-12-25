@@ -1,0 +1,601 @@
+{
+ "features": [
+  "amt",
+  "amt_to_uid_mean",
+  "amt_to_uid_max",
+  "uid_prev_mean_amt",
+  "amt_cents",
+  "uid_spent_24h",
+  "uid_tx_last_1h",
+  "uid_tx_last_24h",
+  "secs_since_prev_tx",
+  "card_small_tx_24h",
+  "card_same_amt_7d",
+  "device_same_amt_24h",
+  "card_new_clients_24h",
+  "device_new_cards_24h",
+  "repeat_volume",
+  "uid_prev_tx",
+  "d1",
+  "hour",
+  "usual_hour_share",
+  "has_device",
+  "device_type",
+  "ip_hidden",
+  "new_device",
+  "p_emaildomain",
+  "r_emaildomain",
+  "email_mismatch",
+  "new_recipient_email",
+  "payer_email_missing",
+  "address_missing",
+  "new_region_for_card",
+  "match_fails",
+  "dist1",
+  "card6",
+  "card_risk",
+  "product_cd",
+  "c1",
+  "c2",
+  "c6",
+  "c11",
+  "c13",
+  "c14"
+ ],
+ "categories": {
+  "product_cd": [
+   "C",
+   "H",
+   "R",
+   "S",
+   "W",
+   "rare"
+  ],
+  "card6": [
+   "credit",
+   "debit",
+   "debit or credit",
+   "rare"
+  ],
+  "device_type": [
+   "desktop",
+   "mobile",
+   "rare"
+  ],
+  "p_emaildomain": [
+   "aim.com",
+   "anonymous.com",
+   "aol.com",
+   "att.net",
+   "bellsouth.net",
+   "cableone.net",
+   "centurylink.net",
+   "cfl.rr.com",
+   "charter.net",
+   "comcast.net",
+   "cox.net",
+   "earthlink.net",
+   "embarqmail.com",
+   "frontier.com",
+   "frontiernet.net",
+   "gmail",
+   "gmail.com",
+   "gmx.de",
+   "hotmail.co.uk",
+   "hotmail.com",
+   "hotmail.de",
+   "hotmail.es",
+   "hotmail.fr",
+   "icloud.com",
+   "juno.com",
+   "live.com",
+   "live.com.mx",
+   "live.fr",
+   "mac.com",
+   "mail.com",
+   "me.com",
+   "msn.com",
+   "netzero.com",
+   "netzero.net",
+   "optonline.net",
+   "outlook.com",
+   "outlook.es",
+   "prodigy.net.mx",
+   "protonmail.com",
+   "ptd.net",
+   "q.com",
+   "roadrunner.com",
+   "rocketmail.com",
+   "sbcglobal.net",
+   "sc.rr.com",
+   "suddenlink.net",
+   "twc.com",
+   "verizon.net",
+   "web.de",
+   "windstream.net",
+   "yahoo.co.uk",
+   "yahoo.com",
+   "yahoo.com.mx",
+   "yahoo.de",
+   "yahoo.es",
+   "yahoo.fr",
+   "ymail.com",
+   "rare"
+  ],
+  "r_emaildomain": [
+   "anonymous.com",
+   "aol.com",
+   "att.net",
+   "bellsouth.net",
+   "cfl.rr.com",
+   "charter.net",
+   "comcast.net",
+   "cox.net",
+   "earthlink.net",
+   "embarqmail.com",
+   "frontier.com",
+   "gmail",
+   "gmail.com",
+   "gmx.de",
+   "hotmail.co.uk",
+   "hotmail.com",
+   "hotmail.de",
+   "hotmail.es",
+   "hotmail.fr",
+   "icloud.com",
+   "juno.com",
+   "live.com",
+   "live.com.mx",
+   "live.fr",
+   "mac.com",
+   "mail.com",
+   "me.com",
+   "msn.com",
+   "optonline.net",
+   "outlook.com",
+   "outlook.es",
+   "prodigy.net.mx",
+   "protonmail.com",
+   "roadrunner.com",
+   "rocketmail.com",
+   "sbcglobal.net",
+   "scranton.edu",
+   "verizon.net",
+   "web.de",
+   "windstream.net",
+   "yahoo.co.uk",
+   "yahoo.com",
+   "yahoo.com.mx",
+   "yahoo.de",
+   "yahoo.es",
+   "yahoo.fr",
+   "ymail.com",
+   "rare"
+  ]
+ },
+ "threshold_high": 0.771861796615089,
+ "threshold_medium": 0.10996590754069965,
+ "base_rate": 0.0353,
+ "bands": {
+  "high": {
+   "share_of_payments": 0.0103,
+   "fraud_rate": 0.8122,
+   "share_of_fraud": 0.2402
+  },
+  "medium": {
+   "share_of_payments": 0.0681,
+   "fraud_rate": 0.1881,
+   "share_of_fraud": 0.3677
+  },
+  "low": {
+   "share_of_payments": 0.9215,
+   "fraud_rate": 0.0148,
+   "share_of_fraud": 0.3921
+  }
+ },
+ "evidence": {
+  "amt_to_uid_mean": [
+   {
+    "from": 0.0,
+    "to": 0.5,
+    "n": 41810,
+    "fraud_rate": 0.0362
+   },
+   {
+    "from": 0.5,
+    "to": 1.5,
+    "n": 163566,
+    "fraud_rate": 0.0421
+   },
+   {
+    "from": 1.5,
+    "to": 3.0,
+    "n": 33600,
+    "fraud_rate": 0.0424
+   },
+   {
+    "from": 3.0,
+    "to": 10.0,
+    "n": 11178,
+    "fraud_rate": 0.0388
+   },
+   {
+    "from": 10.0,
+    "to": null,
+    "n": 1511,
+    "fraud_rate": 0.039
+   }
+  ],
+  "uid_tx_last_1h": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 350157,
+    "fraud_rate": 0.0289
+   },
+   {
+    "from": 1.0,
+    "to": 2.0,
+    "n": 43430,
+    "fraud_rate": 0.0617
+   },
+   {
+    "from": 2.0,
+    "to": 3.0,
+    "n": 12599,
+    "fraud_rate": 0.0759
+   },
+   {
+    "from": 3.0,
+    "to": 5.0,
+    "n": 7687,
+    "fraud_rate": 0.0827
+   },
+   {
+    "from": 5.0,
+    "to": null,
+    "n": 3686,
+    "fraud_rate": 0.092
+   }
+  ],
+  "uid_tx_last_24h": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 292995,
+    "fraud_rate": 0.0241
+   },
+   {
+    "from": 1.0,
+    "to": 2.0,
+    "n": 56168,
+    "fraud_rate": 0.0492
+   },
+   {
+    "from": 2.0,
+    "to": 3.0,
+    "n": 22293,
+    "fraud_rate": 0.062
+   },
+   {
+    "from": 3.0,
+    "to": 5.0,
+    "n": 19469,
+    "fraud_rate": 0.0739
+   },
+   {
+    "from": 5.0,
+    "to": null,
+    "n": 26634,
+    "fraud_rate": 0.0783
+   }
+  ],
+  "card_small_tx_24h": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 367240,
+    "fraud_rate": 0.0304
+   },
+   {
+    "from": 1.0,
+    "to": 2.0,
+    "n": 22962,
+    "fraud_rate": 0.0591
+   },
+   {
+    "from": 2.0,
+    "to": 3.0,
+    "n": 7480,
+    "fraud_rate": 0.0783
+   },
+   {
+    "from": 3.0,
+    "to": 5.0,
+    "n": 6156,
+    "fraud_rate": 0.1048
+   },
+   {
+    "from": 5.0,
+    "to": null,
+    "n": 13721,
+    "fraud_rate": 0.0713
+   }
+  ],
+  "device_same_amt_24h": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 54717,
+    "fraud_rate": 0.0559
+   },
+   {
+    "from": 1.0,
+    "to": 2.0,
+    "n": 15726,
+    "fraud_rate": 0.1079
+   },
+   {
+    "from": 2.0,
+    "to": 3.0,
+    "n": 8635,
+    "fraud_rate": 0.1172
+   },
+   {
+    "from": 3.0,
+    "to": 5.0,
+    "n": 9307,
+    "fraud_rate": 0.1178
+   },
+   {
+    "from": 5.0,
+    "to": 10.0,
+    "n": 8842,
+    "fraud_rate": 0.0947
+   },
+   {
+    "from": 10.0,
+    "to": 50.0,
+    "n": 9476,
+    "fraud_rate": 0.0394
+   },
+   {
+    "from": 50.0,
+    "to": null,
+    "n": 1385,
+    "fraud_rate": 0.0036
+   }
+  ],
+  "ip_hidden": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 416240,
+    "fraud_rate": 0.0351
+   },
+   {
+    "from": 1.0,
+    "to": null,
+    "n": 1319,
+    "fraud_rate": 0.0902
+   }
+  ],
+  "address_missing": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 369586,
+    "fraud_rate": 0.0252
+   },
+   {
+    "from": 1.0,
+    "to": null,
+    "n": 47973,
+    "fraud_rate": 0.1127
+   }
+  ],
+  "card_risk": [
+   {
+    "from": 0.0,
+    "to": 0.02,
+    "n": 126651,
+    "fraud_rate": 0.0234
+   },
+   {
+    "from": 0.02,
+    "to": 0.035,
+    "n": 88886,
+    "fraud_rate": 0.0307
+   },
+   {
+    "from": 0.035,
+    "to": 0.06,
+    "n": 178676,
+    "fraud_rate": 0.0305
+   },
+   {
+    "from": 0.06,
+    "to": 0.1,
+    "n": 9200,
+    "fraud_rate": 0.0908
+   },
+   {
+    "from": 0.1,
+    "to": null,
+    "n": 14146,
+    "fraud_rate": 0.1939
+   }
+  ],
+  "uid_prev_tx": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 165894,
+    "fraud_rate": 0.0265
+   },
+   {
+    "from": 1.0,
+    "to": 3.0,
+    "n": 110171,
+    "fraud_rate": 0.033
+   },
+   {
+    "from": 3.0,
+    "to": 10.0,
+    "n": 98022,
+    "fraud_rate": 0.0404
+   },
+   {
+    "from": 10.0,
+    "to": 30.0,
+    "n": 34803,
+    "fraud_rate": 0.0594
+   },
+   {
+    "from": 30.0,
+    "to": null,
+    "n": 8669,
+    "fraud_rate": 0.076
+   }
+  ],
+  "c1": [
+   {
+    "from": 0.0,
+    "to": 2.0,
+    "n": 230377,
+    "fraud_rate": 0.0246
+   },
+   {
+    "from": 2.0,
+    "to": 3.0,
+    "n": 72316,
+    "fraud_rate": 0.0314
+   },
+   {
+    "from": 3.0,
+    "to": 6.0,
+    "n": 66027,
+    "fraud_rate": 0.0417
+   },
+   {
+    "from": 6.0,
+    "to": 11.0,
+    "n": 20096,
+    "fraud_rate": 0.0676
+   },
+   {
+    "from": 11.0,
+    "to": 51.0,
+    "n": 10786,
+    "fraud_rate": 0.1511
+   },
+   {
+    "from": 51.0,
+    "to": null,
+    "n": 17957,
+    "fraud_rate": 0.0583
+   }
+  ],
+  "c13": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 26020,
+    "fraud_rate": 0.1403
+   },
+   {
+    "from": 1.0,
+    "to": 2.0,
+    "n": 149483,
+    "fraud_rate": 0.0271
+   },
+   {
+    "from": 2.0,
+    "to": 6.0,
+    "n": 92391,
+    "fraud_rate": 0.037
+   },
+   {
+    "from": 6.0,
+    "to": 11.0,
+    "n": 39675,
+    "fraud_rate": 0.0281
+   },
+   {
+    "from": 11.0,
+    "to": null,
+    "n": 109990,
+    "fraud_rate": 0.0225
+   }
+  ],
+  "c14": [
+   {
+    "from": 0.0,
+    "to": 1.0,
+    "n": 26362,
+    "fraud_rate": 0.1443
+   },
+   {
+    "from": 1.0,
+    "to": 2.0,
+    "n": 231020,
+    "fraud_rate": 0.0265
+   },
+   {
+    "from": 2.0,
+    "to": 6.0,
+    "n": 121862,
+    "fraud_rate": 0.0287
+   },
+   {
+    "from": 6.0,
+    "to": null,
+    "n": 38315,
+    "fraud_rate": 0.0336
+   }
+  ]
+ },
+ "evidence_product": {
+  "C": 0.112,
+  "H": 0.0451,
+  "R": 0.0356,
+  "S": 0.0611,
+  "W": 0.0208
+ },
+ "evidence_recipient_email": {
+  "anonymous.com": 0.0286,
+  "aol.com": 0.0366,
+  "comcast.net": 0.0139,
+  "gmail.com": 0.1113,
+  "hotmail.com": 0.0766,
+  "icloud.com": 0.1131,
+  "live.com": 0.0487,
+  "live.com.mx": 0.0286,
+  "msn.com": 0.0015,
+  "outlook.com": 0.1475,
+  "verizon.net": 0.0,
+  "yahoo.com": 0.055,
+  "yahoo.com.mx": 0.0132
+ },
+ "metrics": {
+  "First LightGBM (45 features, mostly codes)": {
+   "pr_auc": 0.5208,
+   "roc_auc": 0.9008,
+   "stopped": 0.476,
+   "precision_top1": 0.8479
+  },
+  "Explainable LightGBM": {
+   "pr_auc": 0.4527,
+   "roc_auc": 0.8898,
+   "stopped": 0.498,
+   "precision_top1": 0.8244
+  }
+ },
+ "business": {
+  "payments": 89326,
+  "reviews": 893,
+  "fraud_usd": 477356,
+  "stopped_usd": 237912,
+  "random_usd": 23344
+ }
+}

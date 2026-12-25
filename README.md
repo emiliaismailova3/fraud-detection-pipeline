@@ -1,20 +1,89 @@
-# Fraud Detection Pipeline: PostgreSQL → Feature Engineering → LightGBM vs PyTorch → Docker API
+# Fraud Detection: which payment should the bank check first?
 
-End-to-end pipeline that flags fraudulent card payments in **590,540 real e-commerce
-transactions** (IEEE-CIS / Vesta, 3.5% fraud): raw data in PostgreSQL, leakage-free
-behaviour features in SQL, gradient boosting vs a hand-written PyTorch network, numbers
-stress-tested (seeds, bootstrap, dollars), and the best model served as a Docker API.
+A bank sees tens of thousands of online card payments a month, and its fraud team can check only about 1% of them.
+This project finds payments made with **stolen cards**, moves them to the top of the queue, explains why they look
+suspicious and says what to do: release, ask for confirmation, or hold and call the client.
 
-**▶ Live demo: [fraud-risk-demo.onrender.com](https://fraud-risk-demo.onrender.com)** (free hosting: the first request after a pause can take up to a minute)
+**▶ Live demo: [fraud-risk-demo.onrender.com](https://fraud-risk-demo.onrender.com)** (Azerbaijani / Russian / English; free hosting, the first request may take a minute)
 
-| | |
+<p align="center"><img src="reports/figures/demo_page.png" width="860" alt="Demo: one real day of payments sorted live by the model, and stolen money by day"></p>
+
+The demo replays one real day: 2,845 payments pass the model, which releases them, asks for confirmation or holds them, and at the end it says how many frauds it missed.
+You can also change any value of a payment and watch the risk and the reasons move, decide on 10 real payments like a fraud analyst, see which signs give a thief away, and move a slider to see how much money more checks save.
+Data: **590,540 real card payments** (IEEE-CIS / Vesta), foreign, published in 2019.
+
+| Same 893 checks in the test month | Fraud money stopped |
 |---|---|
-| **Best model** | LightGBM: **PR-AUC 0.515 ± 0.003** over 5 seeds (ROC-AUC 0.90), on a future month never used for training |
-| **Business view** | Reviewing the riskiest 1% of payments catches **24% of fraud cases** at **85% precision** |
-| **In dollars** | Ranking the same queue by expected loss catches **36% of fraud dollars** instead of 15% |
-| **Stack** | PostgreSQL · SQL window functions · LightGBM · XGBoost · PyTorch · FastAPI · Docker · pytest |
+| Random checks (average of 5 tries) | $18k (4%) |
+| **Explainable model (the demo)** | **$238k (50%)** |
+| First model, cannot explain itself | $227k (48%) |
 
-<p align="center"><img src="reports/figures/demo_page.png" width="720" alt="Demo page: a real fraudulent transaction from the test month scored at 95%"></p>
+Ordering by money (risk x amount) means that 354 of the 893 checks are fraud. Ordering by risk alone gives 82 of 100, but saves less money.
+
+## Why there are two models
+
+The first model ranks cases slightly better (PR-AUC 0.52), but about 78% of its importance sits in coded
+columns such as `c1`, `c14`, `card1`. In its demo an honest payment changed to $5,000 at 3 a.m.
+with 20 payments a day still scored 0.1%, because the hidden codes did not move. A fraud
+analyst cannot work with that.
+
+The **explainable model** ([`src/explainable.py`](src/explainable.py)) uses 41 features: 35 with a plain meaning
+and six counters of the data owner, whose meaning we can only guess (see below):
+
+| Question an analyst asks | Features |
+|---|---|
+| Is the amount unusual for this client? | ratio to the average and largest past payment, spent in 24 h |
+| Is someone testing cards? | same amount from the same kind of device, small payments first, new clients on similar cards |
+| Is it too fast? | payments in 1 h / 24 h, time since the last one |
+| Is something hidden or missing? | anonymous proxy, no billing address, mismatches in card data |
+| Is this kind of card risky? | fraud confirmed on similar cards at least 30 days ago |
+| Is the card linked to too many details? * | `c1`, `c2`, `c6`, `c11` |
+| Does the card have a past? * | `c13`, `c14` |
+
+\* **A hypothesis, not a fact.** Vesta says only that C1-C14 count things "such as how many addresses are
+associated with the payment card". `c1`, `c2`, `c11` are usually 1; at 10-50 the fraud rate rises from 2.4%
+to 14-18%. `c13` grows by one with almost every second payment of a client, so it looks like past payments; `c1`, `c2`, `c11`
+stay the same in about 8 of 10 payments of a client, so they look like addresses or contacts; `c6` and `c14` are weaker guesses.
+The demo says "most likely" next to these reasons. They carry 37% of the
+importance (coded columns carried 78% in the first model). Without them PR-AUC is 0.21 and $204k is stopped.
+
+| Test month | PR-AUC | ROC-AUC | Fraud among the top 1% by score |
+|---|---|---|---|
+| First model | 0.521 | 0.901 | 85% |
+| **Explainable model** | **0.453** (0.427 ± 0.021 over 5 seeds) | **0.890** | **82%** |
+| Logistic regression, same features | 0.424 | 0.851 | 78% |
+
+**The honest trade-off:** somewhat weaker at ranking single cases, about the same in money (50% vs 48% is
+within the noise of one month), and every decision has reasons. Full numbers: [`reports/explainable.md`](reports/explainable.md).
+
+**What I learned on the way**
+- **One honest bulk buyer broke the first version.** 1,414 payments, no fraud, 614 of 709 false
+  alarms. "More repeats = more risk" is only true up to a point: 3-5 equal payments mean ~12%
+  fraud, 50+ mean ~0.4%. Counters are now capped and bulk buying is its own feature.
+- **A feature I left out on purpose.** "This client had confirmed fraud before" lifted PR-AUC
+  from 0.30 to 0.47 on the training months, but the dataset also labels later payments linked to a fraud case as fraud, so the model
+  would learn the labelling rule.
+- **A large amount alone is not a sign of fraud here:** 3.9% fraud when the amount is 10x the
+  client's usual one, 4.2% when it is normal.
+- **Suspicious values can never lower the risk** (monotone constraints), and
+  [`tests/test_explain.py`](tests/test_explain.py) checks that every switch in the demo works.
+
+**Limits**
+- 39% of fraud cases still land in the low-risk group. The score is a ranking, not a calibrated
+  probability: in the red band 81 of 100 payments are fraud, 19 are honest clients, so the action is "call", not "block".
+- The money figures replay past data and assume instant, correct checks ([`src/review_queue.py`](src/review_queue.py)).
+- The test month was opened more than once (the bulk-buyer fix, then the counters), so its numbers are slightly optimistic.
+- **Clients tricked into sending money themselves** are not visible: the card and the phone are their own.
+  That needs a check of the recipient's account. A bank would add: new recipient, new device, one device shared by many clients, a recently changed password.
+- The data is foreign. A bank in Azerbaijan would have to retrain on its own payments.
+
+---
+
+# The first model in detail
+
+End-to-end pipeline: raw data in PostgreSQL, leakage-free behaviour features in SQL, gradient
+boosting vs a hand-written PyTorch network, numbers stress-tested, served as a Docker API
+(`POST /predict`, demo at `/first-model`).
 
 ## Results
 
@@ -194,7 +263,8 @@ real-time system knows when a payment arrives, so there is no target leakage.
 
 **Serving (`src/api/`, `docker/`)**
 - FastAPI: `POST /predict` returns the fraud probability, the expected loss and an alert flag; `GET /health`
-- Demo page at `/` (plain HTML + JavaScript) with three real test-month transactions: legitimate, borderline and fraud
+- `POST /explain` returns the risk band and the reasons (explainable model)
+- First demo page at `/first-model` (plain HTML + JavaScript) with three real test-month transactions: legitimate, borderline and fraud
 - Slim Docker image with only inference dependencies, running as a non-root user
 - Deployed on Render from `render.yaml`: Render builds `docker/Dockerfile` straight from this repo
 - `tests/test_parity.py` checks that the API reproduces offline model scores on real transactions, guarding against training/serving skew
@@ -217,6 +287,7 @@ docker compose exec -T db psql -U fraud -d fraud -f /sql/01_create_raw_tables.sq
 docker compose exec -T db psql -U fraud -d fraud -f /sql/02_load_raw.sql
 docker compose exec -T db psql -U fraud -d fraud -f /sql/03_data_quality.sql
 docker compose exec -T db psql -U fraud -d fraud -f /sql/04_features.sql
+docker compose exec -T db psql -U fraud -d fraud -f /sql/05_explainable_features.sql
 
 # 3. Python environment and training
 bash scripts/setup_env.sh && source ~/.venvs/fraud/bin/activate
@@ -225,6 +296,9 @@ python -m src.train_gbm
 python -m src.train_nn
 python -m src.train_iforest
 python -m src.compare
+python -m src.explainable        # the explainable model and its report
+python -m scripts.build_demo_cases
+python -m scripts.build_dashboard_data
 python -m src.robustness        # seeds, bootstrap intervals, dollars, ensemble, alert ranking
 python -m src.feature_ablation  # what the unused raw columns would add
 python -m pytest tests

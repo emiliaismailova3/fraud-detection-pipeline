@@ -1,314 +1,396 @@
 <!doctype html>
-<html lang="en">
+<html lang="az">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fraud Risk Demo</title>
-<meta name="description" content="Score a card transaction with a LightGBM fraud model trained on 590k real payments.">
+<title>Fraud Detection</title>
+<meta name="description" content="Checks online card payments for stolen cards, explains the reasons and shows what a bank should do. Built on 89,326 real test payments.">
 <style>
-  :root {
-    --bg: #f6f7f9; --card: #ffffff; --text: #1b1f24; --muted: #5f6b7a; --border: #e3e7ec;
-    --accent: #2f5fd0; --accent-soft: #e8eefc;
-    --low: #1f8a4c; --low-soft: #e5f5ec; --mid: #b7791f; --mid-soft: #fbf1df; --high: #c53030; --high-soft: #fde8e8;
-    --track: #e9edf2;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0f1216; --card: #171b21; --text: #e8ecf1; --muted: #9aa5b4; --border: #2a313b;
-      --accent: #7aa2ff; --accent-soft: #1d2840;
-      --low: #4cc584; --low-soft: #15291e; --mid: #e2a94a; --mid-soft: #2e2413; --high: #f17171; --high-soft: #331717;
-      --track: #262d36;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 16px 48px; }
-  header h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.01em; }
-  header p { margin: 0; color: var(--muted); max-width: 720px; }
-  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
-  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--muted); }
-  .stat b { color: var(--text); font-weight: 600; }
-  .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
-  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
-  .card h2 { margin: 0 0 4px; font-size: 16px; }
-  .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
-  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-  .examples button { flex: 1 1 150px; text-align: left; border: 1px solid var(--border); background: var(--bg);
-                     color: var(--text); border-radius: 10px; padding: 10px 12px; cursor: pointer; font: inherit; }
-  .examples button:hover, .examples button.active { border-color: var(--accent); background: var(--accent-soft); }
-  .examples small { display: block; color: var(--muted); font-size: 12px; }
-  fieldset { border: 0; padding: 0; margin: 0 0 14px; }
-  legend { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 8px; }
-  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
-  @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
-                  border-radius: 8px; padding: 8px 10px; width: 100%; }
-  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  details { margin: 4px 0 16px; font-size: 13px; color: var(--muted); }
-  details pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
-                overflow: auto; max-height: 220px; font-size: 12px; color: var(--text); }
-  .primary { width: 100%; border: 0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 600;
-             background: var(--accent); color: #fff; cursor: pointer; }
-  .primary:disabled { opacity: .6; cursor: wait; }
-  .result { position: sticky; top: 16px; }
-  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
-  .prob { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .prob-label { color: var(--muted); font-size: 13px; margin-top: 4px; }
-  .bar { position: relative; height: 12px; background: var(--track); border-radius: 999px; margin: 22px 0 6px; }
-  .bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .4s ease; }
-  .bar .threshold { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--text); opacity: .55; }
-  .bar-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-  .verdict { margin-top: 18px; border-radius: 10px; padding: 12px 14px; font-weight: 600; }
-  .verdict small { display: block; font-weight: 400; margin-top: 2px; }
-  .low  { color: var(--low);  background: var(--low-soft); }
-  .mid  { color: var(--mid);  background: var(--mid-soft); }
-  .high { color: var(--high); background: var(--high-soft); }
-  .facts { margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; }
-  .facts li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); }
-  .facts li span:first-child { color: var(--muted); }
-  .truth { font-weight: 600; }
-  .error { color: var(--high); font-size: 13px; margin-top: 10px; }
-  footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
-  footer a { color: var(--accent); }
+/* Hallmark v2.0.0 (github.com/Nutlope/hallmark, MIT), scope: app screen, genre: modern-minimal, signature: one real day of payments sorted live by the model */
+/* Motion: one curve and three speeds (150/300/450 ms), after LottieFiles/motion-design-skill and kylezantos/design-motion-principles (MIT) */
+  @font-face { font-family:Onest; src:url(/fonts/onest-latin-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
+  @font-face { font-family:Onest; src:url(/fonts/onest-latin-ext-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0100-0130,U+0132-02BA,U+1E00-1E9F; }
+  @font-face { font-family:Onest; src:url(/fonts/onest-cyrillic-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  :root { --paper:#eef2f8; --sheet:#fff; --ink:#16233b; --soft:#55627a; --rule:#cfd8e6; --blue:#1f5fd0; --blue-soft:#dbe7fb; --red:#b82743; --red-soft:#fae3e8; --grey:#8592a8; --amber:#8a5a00; --amber-soft:#fcefcf; --green:#17703f; --green-soft:#dff2e6; --lead:#33415b; --stripe:#f3cdd5; --hover:#f5f8fd; --track:#e3e9f3; --track-ink:rgba(22,35,59,.13); --focus:#f2a600; --side:#13224a; --side-ink:#cfdaf2; --side-hover:rgba(255,255,255,.08); --side-on:#2c4fae; --side-soft:#9fb0d6; --field:#b9c5d8; --ease:cubic-bezier(.2,0,0,1); --font:Onest,system-ui,sans-serif; }
+  * { box-sizing:border-box; } html,body { overflow-x:clip; }
+  body { margin:0; min-height:100vh; display:grid; grid-template-columns:232px minmax(0,1fr); background:var(--paper); color:var(--ink); font:16px/1.45 var(--font); font-variant-numeric:tabular-nums; }
+  .wrap { max-width:1220px; width:100%; padding:20px 28px 40px; }
+  .top { display:flex; justify-content:space-between; align-items:center; color:var(--soft); font-size:15px; }
+  .lang { display:flex; gap:2px; } .lang button { font:inherit; border:0; background:none; color:var(--soft); min-width:44px; min-height:44px; cursor:pointer; border-bottom:2px solid transparent; } .lang button[aria-pressed=true] { color:var(--ink); font-weight:650; border-color:var(--ink); }
+  h1 { font-size:clamp(32px,5.2vw,54px); font-weight:720; line-height:1.06; letter-spacing:-.025em; margin:32px 0 12px; text-wrap:balance; }
+  h2 { font-size:clamp(24px,3vw,32px); font-weight:700; line-height:1.15; letter-spacing:-.015em; margin:64px 0 8px; text-wrap:balance; }
+  h3 { font-size:17px; font-weight:650; margin:0 0 8px; }
+  .lead { max-width:40em; margin:0 0 24px; font-size:19px; color:var(--lead); } .sub { max-width:44em; margin:0 0 20px; color:var(--lead); }
+  .sheet { background:var(--sheet); border-radius:10px; padding:24px 28px; }
+  small,.note { font-size:15px; color:var(--soft); } .note { margin:16px 0 0; max-width:52em; }
+
+  /* The money bar: everything stolen in the month, and the part that the team stops */
+  .ask { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; font-size:20px; margin:0; } .ask b { font-size:30px; font-weight:720; letter-spacing:-.02em; }
+  input[type=range] { width:100%; height:44px; margin:2px 0 8px; accent-color:var(--blue); cursor:pointer; }
+  .money { position:relative; height:84px; background:repeating-linear-gradient(135deg,var(--stripe) 0 6px,var(--red-soft) 6px 12px); overflow:hidden; }
+  .money i { position:absolute; inset:0 auto 0 0; background:var(--blue); transition:transform .3s var(--ease); transform-origin:left; width:100%; border-right:2px solid var(--sheet); }
+  .ends { display:flex; justify-content:space-between; gap:20px; margin:8px 0 24px; } .ends div:last-child { text-align:right; } .ends b { display:block; font-size:clamp(22px,3.4vw,34px); line-height:1.15; font-weight:720; letter-spacing:-.02em; } .ends .s b { color:var(--blue); } .ends .l b { color:var(--red); }
+  .split { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:36px; border-top:1px solid var(--rule); padding-top:20px; }
+  .facts { margin:0; } .facts div { padding:12px 0; border-bottom:1px solid var(--rule); } .facts div:first-child { padding-top:0; } .facts div:last-child { border:0; } .facts dt { color:var(--soft); font-size:15px; } .facts dd { margin:0; font-size:21px; font-weight:650; line-height:1.3; }
+  svg { display:block; width:100%; height:auto; overflow:visible; } svg text { font:14px var(--font); fill:var(--soft); } svg .strong { fill:var(--ink); font-weight:650; }
+
+  .desk { display:grid; grid-template-columns:minmax(0,370px) minmax(0,1fr); background:var(--sheet); border-radius:10px; overflow:hidden; }
+  .queue { border-right:1px solid var(--rule); margin:0; padding:0; list-style:none; }
+  .queue button { display:grid; grid-template-columns:minmax(0,1fr) 92px 22px; gap:12px; align-items:center; width:100%; min-height:56px; padding:8px 16px 8px 20px; font:inherit; color:inherit; text-align:left; background:none; border:0; border-bottom:1px solid var(--rule); cursor:pointer; }
+  .queue button:hover { background:var(--hover); } .queue button[aria-pressed=true] { background:var(--blue-soft); box-shadow:inset 4px 0 0 var(--blue); } .queue b { font-weight:650; } .queue small { display:block; line-height:1.25; }
+  .meter { height:8px; background:var(--track); } .meter i { display:block; height:100%; background:var(--ink); } .mk { width:22px; height:22px; font-style:normal; font-weight:700; font-size:14px; line-height:22px; text-align:center; } .mk.y { background:var(--green-soft); color:var(--green); } .mk.n { background:var(--red-soft); color:var(--red); }
+  .pay { padding:24px 28px 28px; } .pay .sum { font-size:34px; font-weight:720; letter-spacing:-.02em; line-height:1.1; margin:0; }
+  .risk { display:inline-block; padding:4px 12px; font-weight:650; margin:12px 0 20px; } .high { background:var(--red-soft); color:var(--red); } .medium { background:var(--amber-soft); color:var(--amber); } .low { background:var(--green-soft); color:var(--green); }
+  .why { list-style:none; margin:0; padding:0; } .why li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,190px); gap:16px; align-items:center; padding:8px 0; border-top:1px solid var(--rule); } .why b { font-weight:650; display:block; line-height:1.3; } .why small { display:block; line-height:1.35; }
+  .lr { display:grid; grid-template-columns:1fr 1fr; height:14px; position:relative; } .lr::after { content:""; position:absolute; left:50%; top:-6px; bottom:-6px; width:1px; background:var(--grey); } .lr i { height:100%; } .lr .up { grid-column:2; background:var(--red); border-radius:0 4px 4px 0; } .lr .dn { grid-column:1; justify-self:end; background:var(--blue); border-radius:4px 0 0 4px; }
+  .key { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,190px); gap:16px; font-size:14px; color:var(--soft); margin-bottom:8px; } .key span { display:flex; justify-content:space-between; }
+  .acts { display:flex; flex-wrap:wrap; gap:12px; margin-top:20px; } button.act { font:inherit; font-weight:650; min-height:48px; padding:12px 20px; border:2px solid var(--ink); background:var(--sheet); color:var(--ink); cursor:pointer; border-radius:4px; } button.act.p { background:var(--ink); color:var(--sheet); } button.act:hover { border-color:var(--blue); } button.act.p:hover { background:var(--blue); }
+  .res { margin-top:20px; padding:16px 20px; } .res p { margin:0 0 12px; } .res b { font-weight:700; } .res button { background:transparent; }
+  .tally { display:flex; flex-wrap:wrap; gap:8px 40px; margin:0 0 16px; } .tally b { font-size:22px; }
+
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px; } .tabs button { font:inherit; font-size:16px; min-height:44px; padding:8px 16px; background:var(--sheet); border:1px solid var(--rule); border-radius:4px; color:var(--ink); cursor:pointer; } .tabs button:hover { border-color:var(--ink); } .tabs button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:var(--sheet); }
+  .bars { display:grid; gap:12px; position:relative; } .bar { display:grid; grid-template-columns:minmax(0,220px) minmax(0,1fr); gap:16px; align-items:center; } .bar .t { position:relative; height:30px; } .bar i { position:absolute; inset:0 auto 0 0; border-radius:0 4px 4px 0; background:var(--blue);  transform-origin:left; width:100%; } .bar i.hot { background:var(--red); } .bar em { position:absolute; top:2px; font-style:normal; font-weight:650; padding-left:8px; white-space:nowrap; } .bar .avg { position:absolute; top:-6px; bottom:-6px; width:0; border-left:2px dashed var(--grey); }
+  .say { font-size:19px; margin:0 0 20px; max-width:42em; }
+
+  .try { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:36px; align-items:start; } .tog { display:flex; gap:16px; align-items:center; min-height:54px; padding:8px 0; border-bottom:1px solid var(--rule); cursor:pointer; } .tog input { width:22px; height:22px; accent-color:var(--blue); margin:0; flex:none; } .tog small { display:block; line-height:1.3; }
+  .gauge { padding:20px 24px 24px; position:sticky; top:12px; } .gauge .n { font-size:72px; font-weight:730; line-height:1; letter-spacing:-.04em; } .gauge .w { font-size:20px; font-weight:650; margin:4px 0 16px; } .scale { position:relative; height:10px; background:var(--track-ink); } .scale i { position:absolute; inset:0 auto 0 0; background:currentColor; transition:transform .25s ease-out; transform-origin:left; width:100%; }
+  .limits { margin:0; padding-left:20px; max-width:50em; } .limits li { margin:12px 0; }
+  details { margin-top:20px; } summary { cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--blue); font-weight:600; } .scroll { overflow-x:auto; } table { border-collapse:collapse; font-size:15px; width:100%; } th,td { text-align:right; padding:8px 16px 8px 0; border-bottom:1px solid var(--rule); white-space:nowrap; } th { font-weight:600; color:var(--soft); }
+  footer { margin-top:40px; display:flex; flex-wrap:wrap; gap:4px 24px; font-size:15px; } a { color:var(--blue); padding:8px 0; }
+  button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+  @media (max-width:880px) { .split,.desk,.try { grid-template-columns:minmax(0,1fr); } .queue { border-right:0; } .gauge { order:-1; top:0; z-index:2; display:grid; grid-template-columns:auto 1fr; gap:0 16px; align-items:center; padding:12px 16px; } .gauge .n { font-size:44px; grid-row:span 2; } .gauge .w { margin:0 0 8px; } }
+  @media (max-width:560px) { .wrap { padding:12px 16px 44px; } .sheet { padding:20px 16px; } .pay { padding:20px 16px 24px; } .money { height:64px; } h2 { margin-top:48px; } .bar { grid-template-columns:minmax(0,1fr); gap:4px; } .why li,.key { grid-template-columns:minmax(0,1fr) 96px; gap:12px; } .key span i { display:none; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+  /* App frame */
+  .side { background:var(--side); color:var(--sheet); padding:20px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; }
+  .brand { display:flex; gap:12px; align-items:center; font-weight:700; font-size:18px; padding:0 12px 24px; line-height:1.15; } .brand svg { width:28px; flex:none; }
+  .side nav { display:grid; gap:4px; } .side nav button { display:flex; gap:12px; align-items:center; font:inherit; font-size:15px; line-height:1.2; text-align:left; color:var(--side-ink); background:none; border:0; border-radius:8px; min-height:46px; padding:8px 12px; cursor:pointer; } .side nav svg { width:20px; height:20px; flex:none; } .side nav button:hover { background:var(--side-hover); } .side nav button[aria-current=page] { background:var(--side-on); color:var(--sheet); font-weight:650; }
+  .side footer { margin:auto 0 0; display:grid; gap:0; padding:0 12px; font-size:14px; } .side footer a { color:var(--side-ink); padding:8px 0; } .side footer span { color:var(--side-soft); padding-top:8px; }
+  h1 { font-size:clamp(24px,2.7vw,32px); margin:0 0 2px; } .head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:16px; } .head p { margin:0; color:var(--soft); } [hidden] { display:none !important; }
+  .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:16px; } .kpi { background:var(--sheet); border-radius:10px; padding:16px 16px; display:grid; grid-template-columns:38px minmax(0,1fr); gap:12px; } .kpi svg { width:21px; } .kpi span { font-size:14px; color:var(--soft); } .kpi b { display:block; font-size:23px; font-weight:720; letter-spacing:-.02em; line-height:1.2; } .kpi small { font-size:13.5px; line-height:1.25; display:block; }
+  .g2 { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:16px; margin-bottom:16px; } .card { background:var(--sheet); border-radius:10px; padding:20px 20px; } .card h2 { font-size:19px; margin:0; letter-spacing:-.01em; } .card .p { margin:2px 0 16px; font-size:14.5px; color:var(--soft); }
+  .chk { display:grid; grid-template-columns:minmax(0,1fr) 198px; gap:20px; } .fld { display:grid; grid-template-columns:minmax(0,1fr) 128px; gap:12px; align-items:center; padding:4px 0; font-size:14.5px; line-height:1.25; } .fld input,.fld select { font:inherit; font-size:15px; width:100%; min-height:40px; padding:8px 12px; border:1px solid var(--field); border-radius:7px; background:var(--sheet); color:var(--ink); }
+  .out { border-radius:10px; padding:16px; display:flex; flex-direction:column; } .out .n { font-size:58px; font-weight:730; line-height:1; letter-spacing:-.04em; } .out .of { font-size:15px; } .out .lv { font-weight:650; font-size:17px; margin:8px 0 16px; } .out .do { margin-top:auto; background:var(--sheet); border-radius:8px; padding:12px 12px; color:var(--ink); font-size:14.5px; line-height:1.3; } .out .do b { display:block; font-size:18px; } .out.high .do b { color:var(--red); } .out.medium .do b { color:var(--amber); } .out.low .do b { color:var(--green); }
+  .out small { font-size:13.5px; color:inherit; } .which { font-size:14px; color:var(--soft); margin:12px 0 0; }
+  .card .why li { grid-template-columns:minmax(0,1fr) minmax(0,150px); padding:8px 0; } .card .why li:first-child { border-top:0; } .card .why b { font-size:15px; } .card .why small { font-size:14px; } .card .note { font-size:13.5px; margin-top:8px; }
+  .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .cmp { border-radius:10px; padding:16px; color:var(--ink); display:flex; flex-direction:column; } .cmp h3 { font-size:16px; } .cmp.low h3 { color:var(--green); } .cmp.high h3 { color:var(--red); } .cmp ul { list-style:none; margin:0 0 12px; padding:0; font-size:14.5px; } .cmp li { padding:4px 0; } .cmp .r { font-weight:650; margin:0 0 12px; } .cmp button { margin-top:auto; font:inherit; font-size:15px; font-weight:650; min-height:44px; border:0; border-radius:8px; color:var(--sheet); cursor:pointer; padding:8px; } .cmp.low button { background:var(--green); } .cmp.high button { background:var(--red); } .cmp button:hover { filter:brightness(1.12); }
+  .tbl th,.tbl td { text-align:left; padding:0 12px 0 0; height:38px; } .tbl th { height:30px; } .tbl tbody tr { cursor:pointer; } .tbl tbody tr:hover { background:var(--hover); } .tbl tr.on { background:var(--blue-soft); } .tbl td:first-child,.tbl th:first-child { padding-left:12px; } .tbl td button { font:inherit; font-weight:650; background:none; border:0; padding:0; min-height:36px; color:var(--ink); cursor:pointer; } .tag { display:inline-block; padding:2px 8px; border-radius:6px; font-weight:650; font-size:14px; }
+  .view > h2:first-child { display:none; } button.act,.tabs button { border-radius:8px; } .res { border-radius:8px; }
+  @media (max-width:1120px) { .g2 { grid-template-columns:minmax(0,1fr); } .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width:880px) { body { display:block; } .side { position:static; height:auto; padding:12px 16px; } .brand { padding:0 0 12px; } .side nav { display:flex; overflow-x:auto; margin:0 -16px; padding:0 16px 2px; } .side nav button { white-space:nowrap; flex:none; } .side footer { display:none; } .queue { border-right:0; } }
+  @media (max-width:560px) { .head { flex-direction:column-reverse; gap:0; } .lang { align-self:flex-end; } .wrap { padding:8px 12px 36px; } .card { padding:16px 16px; } .kpis { gap:12px; } .kpi { grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; } .kpi i { display:none; } .kpi b { font-size:20px; } .chk { grid-template-columns:minmax(0,1fr); } .out { order:-1; display:grid; grid-template-columns:auto 1fr; gap:2px 16px; align-items:center; } .out .n { font-size:46px; } .out .lv { margin:0; } .out .do { grid-column:1/-1; margin-top:12px; } .out small:first-child { grid-column:1/-1; } .two { grid-template-columns:minmax(0,1fr); } .tbl th,.tbl td { padding-right:8px; font-size:14px; } .tbl td:first-child,.tbl th:first-child { padding-left:2px; } .tag { font-size:13px; padding:2px 8px; } .card .why li { grid-template-columns:minmax(0,1fr) 84px; } .fld { grid-template-columns:minmax(0,1fr) 122px; } .split { gap:20px; } }
+
+  .g2,.kpis,.card { margin-bottom:16px; } .g2 .card { margin:0; } .kpi { grid-template-columns:minmax(0,1fr); }
+  .live h2 { font-size:24px; } .cnt { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 24px; margin:0 0 8px; } .cnt dt { font-size:14px; color:var(--soft); } .cnt dd { margin:0; font-size:28px; font-weight:720; letter-spacing:-.02em; line-height:1.15; }
+  #cv { display:block; width:100%; height:340px; cursor:pointer; } .ctl { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:8px; font-size:15px; color:var(--soft); } .ctl input { flex:1; min-width:180px; margin:0; } .ctl select { font:inherit; min-height:44px; padding:8px 12px; border:1px solid var(--field); border-radius:8px; background:var(--sheet); color:var(--ink); } .ctl .act { min-width:124px; margin:0; } .spw { display:flex; align-items:center; gap:12px; } button:active { filter:brightness(.92); } .info { margin:12px 0 0; min-height:24px; font-size:16px; }
+  .days { display:grid; grid-template-columns:repeat(31,minmax(20px,1fr)); gap:4px; min-width:740px; height:216px; } .days button { font:inherit; font-size:13px; color:var(--soft); display:flex; flex-direction:column; justify-content:flex-end; background:none; border:0; border-radius:4px; padding:0 0 4px; cursor:pointer; gap:4px; } .days button:hover { background:var(--hover); } .days button[aria-pressed=true] { background:var(--blue-soft); color:var(--ink); font-weight:700; } .days span { display:block; margin:0 2px; } .days .no { background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,var(--red-soft) 4px 8px); border-radius:3px 3px 0 0; margin-bottom:-2px; } .days .yes { background:var(--blue); }
+  .gz { position:relative; height:12px; margin:12px 0 20px; display:grid; grid-template-columns:11fr 66fr 23fr; gap:2px; } .gz span:nth-child(1) { background:var(--green); } .gz span:nth-child(2) { background:var(--focus); } .gz span:nth-child(3) { background:var(--red); } .gz span { border-radius:2px; } .gz i { position:absolute; inset:0; } .gz i::before { content:""; position:absolute; left:-2px; top:-5px; width:4px; height:22px; background:var(--ink); border-radius:2px; box-shadow:0 0 0 2px var(--sheet); }
+  @media (max-width:560px) { .cnt { grid-template-columns:repeat(2,minmax(0,1fr)); } .cnt dd { font-size:22px; } #cv { height:300px; } .out .gz { grid-column:1/-1; margin:12px 0 4px; } .ctl input { flex-basis:100%; order:3; } .ctl label[for=tm] { display:none; } }
+  .out { transition:background-color .3s var(--ease); } .side nav button,.days button,.cmp button,.act { transition:background-color .15s var(--ease),transform .15s var(--ease); } .act:active,.cmp button:active { transform:scale(.97); } .lr i.up { transform-origin:left; } .lr i.dn { transform-origin:right; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Card Fraud Risk Scoring</h1>
-    <p>A LightGBM model trained on 590,540 real e-commerce payments scores how likely a transaction is fraudulent.
-       Pick a real transaction from the test month (never seen in training), or change the fields yourself.</p>
-  </header>
-  <div class="stats">
-    <span class="stat">Model <b>LightGBM</b></span>
-    <span class="stat">PR-AUC <b>0.521</b></span>
-    <span class="stat">ROC-AUC <b>0.901</b></span>
-    <span class="stat">Top 1% alerts: <b>85%</b> are fraud</span>
+<aside class="side"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l8 3v6c0 5-3.400 8.300-8 10-4.600-1.700-8-5-8-10v-6zM8.500 12l2.500 2.500 4.500-5"/></svg><span>Fraud Detection</span></div>
+  <nav><button type="button" data-v="over"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span data-nav="over"></span></button><button type="button" data-v="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg><span data-nav="check"></span></button><button type="button" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg><span data-nav="queue"></span></button><button type="button" data-v="signs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V10M10 21V4M16 21v-8M21 21H3"/></svg><span data-nav="signs"></span></button><button type="button" data-v="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.300 8-3V6M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></svg><span data-nav="money"></span></button></nav>
+  <footer id="foot"></footer></aside>
+<main class="wrap">
+  <div class="head"><div><h1 id="h1"></h1><p id="hp"></p></div><span class="lang" role="group" aria-label="Language"><button type="button" data-l="az">AZ</button><button type="button" data-l="ru">RU</button><button type="button" data-l="en">EN</button></span></div>
+  <p id="err" role="alert" hidden></p>
+  <div class="view" data-view="over">
+    <div class="kpis" id="kpis"></div>
+    <section class="card live" id="live"><h2 data-t="d_h"></h2><p class="p" data-t="d_p"></p>
+      <dl class="cnt" id="cnt"></dl><canvas id="cv" role="img"></canvas>
+      <div class="ctl"><button type="button" class="act p" id="play"></button><label for="tm" data-t="tm"></label><input type="range" id="tm" min="0" max="1440" step="1" value="0"><span class="spw"><label for="sp" data-t="spd"></label><select id="sp"></select></span></div>
+      <p class="info" id="dinfo" aria-live="polite" aria-atomic="true"></p></section>
+    <section class="card"><h2 data-t="g_h"></h2><p class="p" data-t="g_p"></p><div class="scroll"><div class="days" id="days"></div></div><p class="info" id="gday" aria-live="polite" aria-atomic="true"></p></section>
   </div>
-
-  <div class="grid">
-    <form class="card" id="form" autocomplete="off">
-      <h2>Transaction</h2>
-      <p class="hint">Start from a real example, then try changing the amount, time or customer history.</p>
-
-      <div class="examples" id="examples"></div>
-
-      <fieldset>
-        <legend>Payment</legend>
-        <div class="fields">
-          <label>Amount, USD <input name="amt" type="number" step="0.001" min="0.01" required></label>
-          <label>Hour of day (0–23) <input name="hour" type="number" min="0" max="23"></label>
-          <label>Product code
-            <select name="product_cd"><option>W</option><option>C</option><option>R</option><option>H</option><option>S</option></select>
-          </label>
-          <label>Device
-            <select name="device_type"><option value="">Unknown</option><option value="mobile">Mobile</option><option value="desktop">Desktop</option></select>
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Card and customer</legend>
-        <div class="fields">
-          <label>Card network
-            <select name="card4"><option>visa</option><option>mastercard</option><option>american express</option><option>discover</option></select>
-          </label>
-          <label>Card type
-            <select name="card6"><option>debit</option><option>credit</option></select>
-          </label>
-          <label>Payer email domain
-            <select name="p_emaildomain">
-              <option>gmail.com</option><option>yahoo.com</option><option>hotmail.com</option><option>outlook.com</option>
-              <option>aol.com</option><option>icloud.com</option><option>anonymous.com</option><option>live.com.mx</option>
-            </select>
-          </label>
-          <label>Customer's average past amount <input name="uid_prev_mean_amt" type="number" step="0.01" min="0" placeholder="no history"></label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Recent activity of this customer</legend>
-        <div class="fields">
-          <label>Payments in the last 24 h <input name="uid_tx_last_24h" type="number" min="0" step="1"></label>
-          <label>Payments in the last hour <input name="uid_tx_last_1h" type="number" min="0" step="1"></label>
-          <label>All previous payments <input name="uid_prev_tx" type="number" min="0" step="1"></label>
-          <label>Same amount paid before <input name="uid_same_amt_prev" type="number" min="0" step="1"></label>
-        </div>
-      </fieldset>
-
-      <details>
-        <summary>Full request sent to the API (<span id="hidden-count">0</span> more fields from the original transaction)</summary>
-        <pre id="payload"></pre>
-      </details>
-
-      <button class="primary" id="submit" type="submit">Score transaction</button>
-      <div class="error" id="error" hidden></div>
-    </form>
-
-    <section class="card result" id="result" aria-live="polite">
-      <div class="empty" id="empty">Choose an example or press <b>Score transaction</b>.</div>
-      <div id="output" hidden>
-        <div class="prob" id="prob">–</div>
-        <div class="prob-label">estimated probability of fraud</div>
-        <div class="bar" aria-hidden="true">
-          <div class="fill" id="fill"></div>
-          <div class="threshold" id="threshold-mark" title="Alert threshold"></div>
-        </div>
-        <div class="bar-scale"><span>0%</span><span id="threshold-label">alert threshold</span><span>100%</span></div>
-        <div class="prob-label" id="expected-loss"></div>
-        <div class="verdict" id="verdict"></div>
-        <ul class="facts">
-          <li><span>Compared with the average fraud rate (3.5%)</span><span id="ratio">–</span></li>
-          <li><span>Alert threshold (top 1% riskiest payments)</span><span id="threshold">–</span></li>
-          <li id="truth-row" hidden><span>What actually happened</span><span class="truth" id="truth"></span></li>
-        </ul>
-      </div>
-    </section>
+  <div class="view" data-view="check" hidden>
+    <div class="g2"><section class="card" id="check"><h2 data-t="f_c"></h2><div class="chk" style="margin-top:12px"><div id="form"></div><div class="out low" id="out" aria-live="polite"></div></div><p class="which" id="which"></p></section>
+      <section class="card"><h2 data-t="w_h"></h2><p class="p" data-t="w_p"></p><ul class="why" id="why"></ul><p class="note" id="wnote"></p></section></div>
+    <div class="g2"><section class="card"><h2 data-t="tb_h"></h2><p class="p" data-t="tb_p"></p><div class="scroll"><table class="tbl" id="tbl"></table></div></section>
+      <section class="card"><h2 data-t="c_h"></h2><p class="p" data-t="c_p"></p><div class="two" id="cmp"></div></section></div>
   </div>
-
-  <footer>
-    Built with PostgreSQL, SQL window functions, LightGBM, PyTorch, FastAPI and Docker.
-    <a href="/docs">API documentation</a> ·
-    <a href="https://github.com/emiliaismailova3/fraud-detection-pipeline">Source code</a>
-  </footer>
-</div>
-
+  <div class="view" data-view="queue" hidden><p class="tally" id="tally" aria-live="polite"></p><section class="desk"><ul class="queue" id="queue"></ul><div class="pay" id="pay"></div></section></div>
+  <div class="view" data-view="signs" hidden><div class="tabs" id="tabs"></div><section class="sheet"><p class="say" id="say"></p><div class="bars" id="bars"></div><p class="note" id="snote"></p></section></div>
+  <div class="view" data-view="money" hidden><section class="sheet" id="sim">
+    <label class="ask" for="cap"><span id="capt"></span></label><input type="range" id="cap" min="0" max="9" step="1" value="4">
+    <div class="money" aria-hidden="true"><i id="stop"></i></div>
+    <div class="ends" aria-live="polite"><div class="s"><b id="sv"></b><span data-t="stopped"></span></div><div class="l"><b id="lv"></b><span data-t="lost"></span></div></div>
+    <div class="split"><div><h3 data-t="curve"></h3><div id="chart"></div></div><dl class="facts" id="facts"></dl></div>
+    <p class="note" data-t="simnote"></p><details><summary data-t="table"></summary><div class="scroll" id="tab"></div></details></section>
+    <h2 style="font-size:21px;margin:26px 0 4px" data-t="l_h"></h2><ul class="limits" id="lim"></ul></div>
+</main>
 <script>
-// Real transactions from the test month (days 152–183), with all fields the model uses.
-const EXAMPLES = [
-  { id: "legit", title: "Regular purchase", note: "Long-time customer, daytime", label: 0,
-    tx: {"amt":34.0,"hour":15,"dist1":14.0,"c1":3.0,"c2":6.0,"c5":0.0,"c6":4.0,"c9":4.0,"c11":3.0,"c13":32.0,"c14":3.0,"d1":254.0,"d2":254.0,"d3":4.0,"d4":192.0,"d10":169.0,"d15":254.0,"has_identity":0,"uid_prev_tx":19,"uid_prev_mean_amt":91.42,"uid_prev_std_amt":48.08,"uid_tx_last_1h":0,"uid_tx_last_24h":0,"card1_tx_last_24h":6,"secs_since_prev_tx":326839.0,"uid_same_amt_prev":0,"product_cd":"W","card4":"visa","card6":"debit","p_emaildomain":"yahoo.com","r_emaildomain":null,"m4":"M0","m5":"F","m6":"T","device_type":null,"card1":"10856","card2":"268","card3":"150","card5":"166","addr1":"264","addr2":"87"} },
-  { id: "medium", title: "Borderline case", note: "Late evening, busy day", label: 1,
-    tx: {"amt":66.153,"hour":22,"dist1":null,"c1":1.0,"c2":1.0,"c5":0.0,"c6":1.0,"c9":0.0,"c11":1.0,"c13":0.0,"c14":0.0,"d1":0.0,"d2":null,"d3":null,"d4":0.0,"d10":0.0,"d15":0.0,"has_identity":1,"uid_prev_tx":5,"uid_prev_mean_amt":30.59,"uid_prev_std_amt":14.38,"uid_tx_last_1h":0,"uid_tx_last_24h":5,"card1_tx_last_24h":19,"secs_since_prev_tx":20942.0,"uid_same_amt_prev":0,"product_cd":"C","card4":"mastercard","card6":"debit","p_emaildomain":"live.com.mx","r_emaildomain":"live.com.mx","m4":"M2","m5":null,"m6":null,"device_type":"mobile","card1":"5812","card2":"408","card3":"185","card5":"224","addr1":null,"addr2":null} },
-  { id: "fraud", title: "Suspicious payment", note: "New card, 7 payments today", label: 1,
-    tx: {"amt":24.346,"hour":19,"dist1":null,"c1":6.0,"c2":9.0,"c5":0.0,"c6":4.0,"c9":0.0,"c11":5.0,"c13":1.0,"c14":1.0,"d1":0.0,"d2":null,"d3":null,"d4":3.0,"d10":0.0,"d15":0.0,"has_identity":1,"uid_prev_tx":7,"uid_prev_mean_amt":74.85,"uid_prev_std_amt":37.70,"uid_tx_last_1h":0,"uid_tx_last_24h":7,"card1_tx_last_24h":8,"secs_since_prev_tx":19412.0,"uid_same_amt_prev":0,"product_cd":"C","card4":"visa","card6":"credit","p_emaildomain":"gmail.com","r_emaildomain":"gmail.com","m4":"M2","m5":null,"m6":null,"device_type":"mobile","card1":"3643","card2":"405","card3":"185","card5":"137","addr1":null,"addr2":null} },
-];
+const grp = s => s.replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0"), num = n => grp(String(Math.round(n))), usd = n => { const [a,b] = Number(n).toFixed(2).split("."); return grp(a)+(b==="00"?"":"."+b)+" USD"; };
+const k$ = n => num(Math.round(n/1000)*1000)+" USD", pc = p => Math.round(p*100)+"%", pc1 = p => (p<.001?"<0.1":(p*100).toFixed(p<.1?1:0))+"%", x = k => k>=10?Math.round(k):k.toFixed(1), hh = h => String(h).padStart(2,"0")+":00";
+const ru = (n,a,b,c) => { const d=n%10,h=n%100; return num(n)+" "+(d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c); };
+const T = {
+az:{
+  f_c:"Ödənişin məlumatları", over_t:(n)=>`Gün bitdi. Sistem ${n} fraud ödənişi işarələmədi: heç bir model hamısını tapmır.`,
+  d_h:"Real bir gün canlı", d_p:"Hər nöqtə bir ödənişdir. Model onu buraxır, təsdiq istəyir və ya saxlayır. Sarı və ya qırmızı nöqtəyə bas.", lanes:["Burax","Təsdiq istə","Saxla"], pays:"Ödənişlər", mdl:"Model", play:"Başlat", pause:"Dayandır", replay:"Yenidən", tm:"Günün vaxtı", spd:"Sürət", spds:["yavaş","adi","sürətli"], cnt:["Vaxt","Yoxlanılıb","Şübhəli","Onlardan fraud"],
+  dot:(a,h,b,f)=>`${a}, saat ${h}. Tövsiyə: ${b}. Əslində: ${f?"fraud idi":"düzgün müştəri idi"}.`, g_h:"Hər gün nə qədər pul oğurlanırdı?", g_p:"Mavi: sistemin işarələdiyi fraud. Zolaqlı: işarələmədiyi. Günə bas.", g_i:(d)=>`${d.day}-ci gün: ${num(d.payments)} ödəniş, ${num(d.fraud_cases)} fraud. Oğurlanıb: ${usd(d.fraud_usd)}, sistem işarələyib: ${usd(d.noticed_usd)}.`, g_l:"Yuxarıdakı canlı gün budur.", day:"Gün", safeu:"Risk şkalası",
+  nav:{over:"Bankın bir günü",check:"Ödənişi yoxla",queue:"Analitik kimi yoxla",signs:"Fraud əlamətləri",money:"Nə qədər pul qoruyuruq"}, o_h:"Kart ödənişlərinin yoxlanması", o_p:"Sistem oğurlanmış kartla edilən ödənişləri tapır və banka nə etməli olduğunu deyir.",
+  kpi:["Bir ayda ödəniş","Oğurlanan məbləğ","Dayandırıla bilərdi","Yüksək risk"], kpis:(d,c)=>["real test ayı",`${num(d.fraud_cases)} fraud ödəniş`,`cəmi ${c.share*100}% ödənişi yoxlamaqla`,"ödənişi model qırmızı işarələyib"],
+  f_h:"Ödənişi yoxla", f_p:"Rəqəmləri dəyiş, risk dərhal yenidən hesablanır.", f:{amt:"Məbləğ, USD",mean:"Müştərinin adi ödənişi, USD",hour:"Son 1 saatda ödəniş",link:"Karta bağlı ünvan və əlaqə (çox güman)",past:"Kartla əvvəlki ödəniş (çox güman)",card:"Oxşar kartlarda fraud",addr:"Ödəniş ünvanı",ip:"IP ünvanı"},
+  o:{card:["Az: 2%","Orta: 3.5%","Çox: 20%"],addr:["Yazılıb","Yazılmayıb"],ip:["Açıqdır","Gizlidir"]}, score:"Risk balı", of:"100-dən", todo:"Bank nə etsin?", act:{high:["Saxla","Ödənişi saxla və müştəriyə zəng et"],medium:["Təsdiq istə","Tətbiqdə üz və ya barmaq izi ilə təsdiq istə"],low:["Burax","Müştərini narahat etmə"]},
+  w_h:"Niyə belə qərar verir?", w_p:"Qırmızı riski artırır, mavi azaldır. Uzun xətt güclü səbəb deməkdir.", c_h:"Qərar necə dəyişir?", c_p:"Eyni model, fərqli ödəniş.", safe:"Adi ödəniş", bad:"Şübhəli ödəniş", cr:(v)=>[`Məbləğ: ${num(v.amt)} USD, adətən ${num(v.mean)}`,`Son 1 saatda ödəniş: ${v.hour}`,`Ünvan və əlaqə: ${v.link}`,`Oxşar kartlarda fraud: ${pc(v.card)}`,v.addr?"Ünvan yazılmayıb":"Ünvan yazılıb",v.ip?"IP gizlidir":"IP açıqdır"], put:"Yoxlamaya qoy", tb_h:"Bir günün ən vacib 10 ödənişi", tb_p:"Real ödənişlər. Sətrə bas, yuxarıda səbəbini gör.", tb:["Vaxt","Məbləğ","Risk","Tövsiyə"], real:u=>`Seçilib: real ödəniş, ${u}`, own:"Seçilib: sənin yazdığın ödəniş", m_h:"Yoxlama nə qədər pul qoruyur?", m_p:"Sürüşdürgəni çək: işçilər nə qədər çox ödəniş yoxlasa, o qədər çox pul qalır.",
+  h1:"Hansı ödənişi əvvəl yoxlayaq?", lead:"Bank hər ay minlərlə onlayn ödəniş görür, amma işçilər onların az hissəsini yoxlaya bilir. Sistem oğurlanmış kartla edilən ödənişləri qabağa çıxarır və səbəbini göstərir.",
+  cap:(r,s)=>`İşçilər ayda <b>${num(r)}</b> ödəniş yoxlayır, bu bütün ödənişlərin ${s}-idir`, stopped:"dayandırıldı", lost:"itirildi", curve:"Nə qədər çox yoxlasaq, nə qədər pul qoruyarıq?", model:"Model seçir", rnd:"Təsadüfi yoxlama", xax:"yoxlanan ödənişlərin payı",
+  facts:(c)=>[["Tapılan fraud",`${num(c.fraud_found)} / ${num(c.reviews)} yoxlama`],["Nahaq narahat edilən düzgün müştəri ödənişi",num(c.honest_checked)],["Təsadüfi yoxlasaydıq",`${k$(c.random_usd)} dayandırılardı`]],
+  simnote:"Real ayın hesablanması: 89 326 ödəniş, model onları öyrənmədə görməyib. Qəbul etmişik ki, yoxlama dərhal və səhvsiz aparılır.", table:"Rəqəmləri cədvəldə göstər", th:["Yoxlama payı","Yoxlama","Model dayandırır","Təsadüfi","Tapılan fraud"],
+  q_h:"Özünü analitik kimi yoxla", q_p:(d)=>`Bu, real bir gündür: ${num(d.payments)} ödəniş, onlardan ${d.fraud_cases}-u fraud. Sistem ən vacib 10 ödənişi yuxarı çıxarıb. Hər birini saxla və ya burax, sonra düzgün cavabı gör.`,
+  tally:(a,b,n)=>`<span>Dayandırılan fraud: <b>${a}</b></span><span>Nahaq saxlanan düzgün ödəniş: <b>${b}</b></span><span>Qalıb: <b>${n}</b></span>`, risk:"Risk", band:{high:"Yüksək risk",medium:"Orta risk",low:"Aşağı risk"}, rk:(b,s)=>`${b}: ${s} / 100`, when:h=>`saat ${hh(h)}`,
+  why:"Model niyə belə düşünür?", dn:"riski azaldır", up:"riski artırır", hold:"Saxla və zəng et", rel:"Ödənişi burax", next:"Növbəti ödəniş", again:"Yenidən başla",
+  r:{hf:"Düz tapdın. Bu fraud idi, pul oğruya getmədi.",hh:"Bu düzgün müştəri idi. Zəng onu bir az narahat edəcək, amma pulu itmədi.",rf:"Bu fraud idi. Pul oğruya getdi.",rh:"Düz etdin. Bu düzgün müştəri idi."},
+  s_h:"Hansı əlamətlər fraud göstərir?", s_p:"Əlaməti seç və real ödənişlərdə fraud payının necə dəyişdiyinə bax. Qırıq xətt orta səviyyədir.", avg:p=>`orta: ${p}`,
+  signs:{card_risk:["Oxşar kartlar","Oxşar kartlarda əvvəl fraud çox olubsa, risk bir neçə dəfə artır."],c1:["Ünvan və əlaqələr","Karta çox fərqli ünvan, email və ya telefon bağlıdırsa, onu müxtəlif adamlar işlədə bilər."],uid_tx_last_1h:["Ödəniş sürəti","Oğru tələsir: bir saatda nə qədər çox ödəniş varsa, risk o qədər yüksəkdir."],address_missing:["Ünvan","Ödəniş ünvanı yazılmayanda fraud dörd dəfədən çox olur."],ip_hidden:["Gizli IP","İnternet ünvanını gizlədən ödənişlərdə fraud daha çoxdur."],amt_to_uid_mean:["Məbləğ","Böyük məbləğ təkbaşına əlamət deyil: sütunlar demək olar eynidir. Model onu başqa əlamətlərlə birlikdə oxuyur."]},
+  bins:{card_risk:(a,b)=>b===null?`${pc(a)} və daha çox`:`${pc1(a).replace("<0.1%","0%")} – ${pc1(b)}`,c1:(a,b)=>b===null?`${a} və daha çox`:b-a===1?`${a}`:a===0?"0 – 1":`${a} – ${b-1}`,uid_tx_last_1h:(a,b)=>b===null?`${a} və daha çox ödəniş`:b-a===1?`${a} ödəniş`:`${a} – ${b-1} ödəniş`,address_missing:a=>a?"Ünvan yoxdur":"Ünvan var",ip_hidden:a=>a?"IP gizlidir":"IP açıqdır",amt_to_uid_mean:(a,b)=>b===null?`Adidən ${a} dəfə və daha böyük`:a===0?"Adinin yarısından kiçik":`Adidən ${a} – ${b} dəfə`},
+  n:n=>`${num(n)} ödəniş`, hyp:"«Çox güman»: datanın sahibi bu sayğacların dəqiq mənasını açmayıb. Mənanı biz data ilə yoxlayıb təxmin etmişik.",
+  t_h:"Riski özün artır", t_p:"Adi müştəri: əvvəl 5 dəfə, hər dəfə təxminən 41 USD ödəyib. İndi yenə 41 USD ödəyir. Şübhəli əlamətləri əlavə et.",
+  tog:{same:["Eyni məbləğ 5 dəfə təkrarlanıb","eyni tip cihazdan, 24 saatda"],speed:["1 saatda 5 ödəniş","sonuncusu 2 dəqiqə əvvəl"],proxy:["IP ünvanı gizlidir","anonim proxy"],addr:["Ödəniş ünvanı yoxdur",""],card:["Oxşar kartlarda fraud çox olub","20%, adətən 3.5%"],big:["Məbləğ 10 dəfə böyükdür","41 USD əvəzinə 412 USD"],linked:["Karta 20 fərqli ünvan, email və ya telefon bağlıdır","adətən 1 – 2, mənası çox güman belədir"]},
+  l_h:"Sistem nəyi bacarmır?", lim:d=>["Müştəri aldadılıb pulu özü göndərəndə model bunu görmür: kart və telefon onun özünündür. Bunun üçün alıcının hesabına baxmaq lazımdır.","Data real, amma xaricidir (IEEE-CIS). Azərbaycan bankında model bankın öz datası ilə yenidən öyrədilməlidir."],
+  foot:["Kod (GitHub)","API","İlk demo"], err:"Məlumat yüklənmədi. Səhifəni yenilə.",
+  R:{amount:"Məbləğ",speed:"Ödəniş sürəti",testing:"Təkrarlanan ödənişlər",history:"Müştərinin tarixçəsi",time:"Vaxt",device:"Cihaz və şəbəkə",email:"Email",address:"Ünvan",card:"Kart növü",product:"Məhsul növü",linked:"Karta bağlı ünvan və əlaqələr (çox güman)",card_past:"Kartla əvvəlki ödənişlər (çox güman)"},
+  D:{first:"İlk ödəniş, müqayisə üçün tarixçə yoxdur",amt:(k,m)=>k>=2?`Adi ödənişindən ${x(k)} dəfə böyük (adi: ${m})`:`Müştərinin orta ödənişi: ${m}`,speed:(h,d)=>d?`Son 1 saatda ${h}, 24 saatda ${d} ödəniş`:"24 saatda başqa ödəniş yoxdur",same:n=>`Eyni məbləğ 24 saatda ${n} dəfə`,small:n=>`Oxşar kartlarla ${n} kiçik ödəniş`,norep:"Şübhəli təkrar yoxdur",newc:"Yeni müştəri",old:(n,d)=>`${n} əvvəlki ödəniş, kart ${d} gündür işlədilir`,proxy:"IP ünvanı gizlidir",newdev:"Yeni cihaz",mob:"Telefon",desk:"Kompüter",nodev:"Cihaz məlumatı yoxdur",rmail:e=>`Alıcının emaili: ${e}`,nomail:"Alıcının emaili yazılmayıb",noaddr:"Ödəniş ünvanı yazılmayıb",fails:n=>`${n} uyğunsuzluq`,addrok:"Ünvan yazılıb",card:p=>`Oxşar kartlarda fraud: ${p}, orta: ${pc1(D.base_rate)}`,prod:p=>`Bu məhsulda fraud: ${p}, orta: ${pc1(D.base_rate)}`,linked:n=>n<3?"Az ünvan və əlaqə, bu adi haldır":`Təxminən ${n} fərqli ünvan, email və ya telefon, adətən 1 – 2`,past:n=>n?`Təxminən ${n} əvvəlki ödəniş`:"Ödəniş sistemi əvvəlki ödəniş görmür"} },
+ru:{
+  f_c:"Данные платежа", over_t:(n)=>`День закончился. ${ru(n,"мошеннический платёж","мошеннических платежа","мошеннических платежей")} система не отметила: ни одна модель не находит всё.`,
+  d_h:"Один реальный день вживую", d_p:"Каждая точка это платёж. Модель отпускает его, просит подтвердить или задерживает. Нажми на жёлтую или красную точку.", lanes:["Отпустить","Подтвердить","Задержать"], pays:"Платежи", mdl:"Модель", play:"Пуск", pause:"Пауза", replay:"Ещё раз", tm:"Время дня", spd:"Скорость", spds:["медленно","обычно","быстро"], cnt:["Время","Проверено","Подозрительных","Из них мошеннических"],
+  dot:(a,h,b,f)=>`${a} в ${h}. Совет: ${b.toLowerCase()}. На самом деле: ${f?"мошенничество":"честный клиент"}.`, g_h:"Сколько денег крали каждый день?", g_p:"Синее: мошенничество, которое система отметила. Полосатое: не отметила. Нажми на день.", g_i:(d)=>`День ${d.day}: ${ru(d.payments,"платёж","платежа","платежей")}, из них мошеннических ${num(d.fraud_cases)}. Украли ${usd(d.fraud_usd)}, система отметила ${usd(d.noticed_usd)}.`, g_l:"Этот день показан вживую выше.", day:"День", safeu:"Шкала риска",
+  nav:{over:"Один день банка",check:"Проверить платёж",queue:"Побудь аналитиком",signs:"Признаки мошенника",money:"Сколько денег спасаем"}, o_h:"Проверка платежей картой", o_p:"Система находит платежи украденной картой и подсказывает банку, что делать.",
+  kpi:["Платежей за месяц","Украли за месяц","Можно было остановить","Высокий риск"], kpis:(d,c)=>["реальный тестовый месяц",ru(d.fraud_cases,"мошеннический платёж","мошеннических платежа","мошеннических платежей"),`проверив всего ${c.share*100}% платежей`,"столько платежей модель отметила красным"],
+  f_h:"Проверить платёж", f_p:"Меняй значения, риск сразу пересчитается.", f:{amt:"Сумма, USD",mean:"Обычный платёж клиента, USD",hour:"Платежей за последний час",link:"Адресов и контактов у карты (скорее всего)",past:"Прошлых платежей картой (скорее всего)",card:"Мошенничество с похожими картами",addr:"Адрес платежа",ip:"IP-адрес"},
+  o:{card:["Мало: 2%","Средне: 3.5%","Много: 20%"],addr:["Указан","Не указан"],ip:["Открыт","Скрыт"]}, score:"Оценка риска", of:"из 100", todo:"Что делать банку?", act:{high:["Задержать","Задержать платёж и позвонить клиенту"],medium:["Подтвердить","Попросить подтвердить лицом или отпечатком в приложении"],low:["Отпустить","Не беспокоить клиента"]},
+  w_h:"Почему такое решение?", w_p:"Красное повышает риск, синее снижает. Чем длиннее полоска, тем сильнее причина.", c_h:"Как меняется решение?", c_p:"Модель одна, платежи разные.", safe:"Обычный платёж", bad:"Подозрительный платёж", cr:(v)=>[`Сумма: ${num(v.amt)} USD, обычно ${num(v.mean)}`,`Платежей за час: ${v.hour}`,`Адресов и контактов: ${v.link}`,`Мошенничество с похожими картами: ${pc(v.card)}`,v.addr?"Адрес не указан":"Адрес указан",v.ip?"IP скрыт":"IP открыт"], put:"Подставить в проверку", tb_h:"10 самых важных платежей за день", tb_p:"Реальные платежи. Нажми на строку, причины появятся выше.", tb:["Время","Сумма","Риск","Совет"], real:u=>`Выбран реальный платёж на ${u}`, own:"Выбран твой платёж", m_h:"Сколько денег спасает проверка?", m_p:"Двигай ползунок: чем больше платежей проверят сотрудники, тем больше денег останется.",
+  h1:"Какой платёж проверить первым?", lead:"Банк видит тысячи онлайн-платежей в месяц, а сотрудники успевают проверить лишь малую часть. Система поднимает наверх платежи, похожие на оплату украденной картой, и объясняет почему.",
+  cap:(r,s)=>`Сотрудники проверяют <b>${num(r)}</b> ${ru(r,"платёж","платежа","платежей").split(" ").pop()} в месяц, это ${s} всех платежей`, stopped:"остановили", lost:"потеряли", curve:"Сколько денег спасём, если проверять больше?", model:"Выбирает модель", rnd:"Проверка наугад", xax:"доля проверенных платежей",
+  facts:(c)=>[["Найдено мошенничества",`${num(c.fraud_found)} из ${num(c.reviews)} проверок`],["Зря побеспокоили честных клиентов",ru(c.honest_checked,"раз","раза","раз")],["Если бы проверяли наугад",`остановили бы ${k$(c.random_usd)}`]],
+  simnote:"Расчёт на реальном месяце: 89\u00a0326 платежей, которые модель не видела при обучении. Считаем, что проверка мгновенная и без ошибок.", table:"Показать цифры в таблице", th:["Доля проверок","Проверок","Останавливает модель","Наугад","Найдено"],
+  q_h:"Попробуй себя аналитиком", q_p:(d)=>`Это один реальный день: ${ru(d.payments,"платёж","платежа","платежей")}, из них ${d.fraud_cases} мошеннических. Система подняла наверх 10 самых важных. Задержи или отпусти каждый и сразу увидишь правильный ответ.`,
+  tally:(a,b,n)=>`<span>Остановлено мошенничества: <b>${a}</b></span><span>Зря задержано честных платежей: <b>${b}</b></span><span>Осталось: <b>${n}</b></span>`, risk:"Риск", band:{high:"Высокий риск",medium:"Средний риск",low:"Низкий риск"}, rk:(b,s)=>`${b}: ${s} из 100`, when:h=>`в ${hh(h)}`,
+  why:"Почему модель так считает?", dn:"снижает риск", up:"повышает риск", hold:"Задержать и позвонить", rel:"Отпустить платёж", next:"Следующий платёж", again:"Начать заново",
+  r:{hf:"Верно. Это мошенничество, деньги не ушли вору.",hh:"Это честный клиент. Звонок его немного отвлечёт, но деньги не пропали.",rf:"Это было мошенничество. Деньги ушли вору.",rh:"Верно. Это честный клиент."},
+  s_h:"Какие признаки выдают мошенника?", s_p:"Выбери признак и посмотри, как меняется доля мошенничества в реальных платежах. Пунктир показывает средний уровень.", avg:p=>`в среднем ${p}`,
+  signs:{card_risk:["Похожие карты","Если с похожими картами уже часто было мошенничество, риск вырастает в несколько раз."],c1:["Адреса и контакты","Если с картой связано много разных адресов, email или телефонов, ею могут пользоваться разные люди."],uid_tx_last_1h:["Скорость платежей","Вор спешит: чем больше платежей за час, тем выше риск."],address_missing:["Адрес","Когда адрес не указан, мошенничества в четыре с лишним раза больше."],ip_hidden:["Скрытый IP","Среди платежей со скрытым интернет-адресом мошенничества больше."],amt_to_uid_mean:["Сумма","Большая сумма сама по себе не признак: столбцы почти одинаковые. Модель смотрит на неё вместе с другими признаками."]},
+  bins:{card_risk:(a,b)=>b===null?`${pc(a)} и больше`:`${pc1(a).replace("<0.1%","0%")} – ${pc1(b)}`,c1:(a,b)=>b===null?`${a} и больше`:b-a===1?`${a}`:a===0?"0 – 1":`${a} – ${b-1}`,uid_tx_last_1h:(a,b)=>b===null?`${a} и больше платежей`:b-a===1?ru(a,"платёж","платежа","платежей"):`${a} – ${b-1} платежа`,address_missing:a=>a?"Адреса нет":"Адрес указан",ip_hidden:a=>a?"IP скрыт":"IP открыт",amt_to_uid_mean:(a,b)=>b===null?`Больше обычной в ${a} раз и выше`:a===0?"Меньше половины обычной":`В ${a} – ${b} раза от обычной`},
+  n:n=>ru(n,"платёж","платежа","платежей"), hyp:"«Скорее всего»: владелец данных не раскрывает точный смысл этих счётчиков. Мы предположили его и проверили на данных.",
+  t_h:"Подними риск сам", t_p:"Обычный клиент: раньше платил 5 раз, каждый раз около 41 USD. Сейчас снова платит 41 USD. Добавляй подозрительные признаки.",
+  tog:{same:["Одна и та же сумма 5 раз","с похожего устройства за 24 часа"],speed:["5 платежей за час","последний 2 минуты назад"],proxy:["IP-адрес скрыт","анонимный прокси"],addr:["Адрес не указан",""],card:["С похожими картами часто было мошенничество","20%, обычно 3.5%"],big:["Сумма в 10 раз больше","412 USD вместо 41 USD"],linked:["С картой связано 20 разных адресов, email или телефонов","обычно 1 – 2, смысл предположительный"]},
+  l_h:"Чего система не умеет?", lim:d=>["Если клиента обманули и он сам отправил деньги, модель этого не видит: карта и телефон настоящие. Для этого нужно проверять счёт получателя.","Данные реальные, но зарубежные (IEEE-CIS). В банке Азербайджана модель нужно заново обучить на его данных."],
+  foot:["Код (GitHub)","API","Первое демо"], err:"Данные не загрузились. Обновите страницу.",
+  R:{amount:"Сумма",speed:"Скорость платежей",testing:"Повторы",history:"История клиента",time:"Время",device:"Устройство и сеть",email:"Email",address:"Адрес",card:"Тип карты",product:"Тип товара",linked:"Адреса и контакты карты (скорее всего)",card_past:"Прошлые платежи картой (скорее всего)"},
+  D:{first:"Первый платёж, сравнить не с чем",amt:(k,m)=>k>=2?`Больше обычной в ${k>=10?ru(Math.round(k),"раз","раза","раз"):x(k)+" раза"} (обычно ${m})`:`Средний платёж клиента: ${m}`,speed:(h,d)=>d?`За час: ${h}, за 24 часа: ${d}`:"Других платежей за 24 часа нет",same:n=>`Та же сумма за 24 часа: ${n} раз`,small:n=>`Мелких платежей с похожих карт: ${n}`,norep:"Подозрительных повторов нет",newc:"Новый клиент",old:(n,d)=>`Прошлых платежей: ${n}, карте ${ru(d,"день","дня","дней")}`,proxy:"IP-адрес скрыт",newdev:"Новое устройство",mob:"Телефон",desk:"Компьютер",nodev:"Нет данных об устройстве",rmail:e=>`Email получателя: ${e}`,nomail:"Email получателя не указан",noaddr:"Адрес не указан",fails:n=>`Несовпадений: ${n}`,addrok:"Адрес указан",card:p=>`Мошенничество с похожими картами: ${p}, в среднем ${pc1(D.base_rate)}`,prod:p=>`Мошенничество с этим товаром: ${p}, в среднем ${pc1(D.base_rate)}`,linked:n=>n<3?"Мало адресов и контактов, это обычно":`Около ${n} разных адресов, email или телефонов, обычно 1 – 2`,past:n=>n?`Прошлых платежей: около ${n}`:"Платёжная система не видит прошлых платежей"} },
+en:{
+  f_c:"Payment details", over_t:(n)=>`The day is over. The system did not mark ${n} fraud payments: no model finds them all.`,
+  d_h:"One real day, live", d_p:"Every dot is a payment. The model releases it, asks for confirmation or holds it. Press a yellow or red dot.", lanes:["Release","Confirm","Hold"], pays:"Payments", mdl:"Model", play:"Play", pause:"Pause", replay:"Play again", tm:"Time of day", spd:"Speed", spds:["slow","normal","fast"], cnt:["Time","Checked","Suspicious","Fraud among them"],
+  dot:(a,h,b,f)=>`${a} at ${h}. Advice: ${b.toLowerCase()}. In fact: ${f?"fraud":"an honest client"}.`, g_h:"How much was stolen each day?", g_p:"Blue: fraud the system marked. Striped: fraud it did not mark. Press a day.", g_i:(d)=>`Day ${d.day}: ${num(d.payments)} payments, ${num(d.fraud_cases)} of them fraud. Stolen: ${usd(d.fraud_usd)}, marked by the system: ${usd(d.noticed_usd)}.`, g_l:"This day is shown live above.", day:"Day", safeu:"Risk scale",
+  nav:{over:"A day at the bank",check:"Check a payment",queue:"Be the analyst",signs:"Signs of fraud",money:"Money saved"}, o_h:"Card payment checks", o_p:"The system finds payments made with stolen cards and tells the bank what to do.",
+  kpi:["Payments in a month","Stolen in the month","Could have been stopped","High risk"], kpis:(d,c)=>["a real test month",`${num(d.fraud_cases)} fraud payments`,`by checking only ${c.share*100}% of payments`,"payments marked red by the model"],
+  f_h:"Check a payment", f_p:"Change the values and the risk is recalculated at once.", f:{amt:"Amount, USD",mean:"Client's usual payment, USD",hour:"Payments in the last hour",link:"Addresses and contacts of the card (most likely)",past:"Earlier payments with the card (most likely)",card:"Fraud on similar cards",addr:"Billing address",ip:"IP address"},
+  o:{card:["Low: 2%","Average: 3.5%","High: 20%"],addr:["Given","Missing"],ip:["Open","Hidden"]}, score:"Risk score", of:"of 100", todo:"What should the bank do?", act:{high:["Hold","Hold the payment and call the client"],medium:["Confirm","Ask for face or fingerprint in the app"],low:["Release","Do not bother the client"]},
+  w_h:"Why this decision?", w_p:"Red raises the risk, blue lowers it. A longer bar is a stronger reason.", c_h:"How does the decision change?", c_p:"The same model, different payments.", safe:"Ordinary payment", bad:"Suspicious payment", cr:(v)=>[`Amount: ${num(v.amt)} USD, usually ${num(v.mean)}`,`Payments in an hour: ${v.hour}`,`Addresses and contacts: ${v.link}`,`Fraud on similar cards: ${pc(v.card)}`,v.addr?"No billing address":"Billing address given",v.ip?"IP is hidden":"IP is open"], put:"Put into the check", tb_h:"The day's 10 most important payments", tb_p:"Real payments. Press a row to see the reasons above.", tb:["Time","Amount","Risk","Advice"], real:u=>`Selected: a real payment of ${u}`, own:"Selected: your own payment", m_h:"How much money do checks save?", m_p:"Move the slider: the more payments the team checks, the more money stays.",
+  h1:"Which payment should we check first?", lead:"A bank sees thousands of online payments a month, but its team can only check a few. The system moves payments that look like stolen cards to the top and explains why.",
+  cap:(r,s)=>`The team checks <b>${num(r)}</b> payments a month, ${s} of all payments`, stopped:"stopped", lost:"lost", curve:"How much more do we save by checking more?", model:"The model chooses", rnd:"Random checks", xax:"share of payments checked",
+  facts:(c)=>[["Fraud found",`${num(c.fraud_found)} of ${num(c.reviews)} checks`],["Honest clients bothered for nothing",`${num(c.honest_checked)} times`],["With random checks",`${k$(c.random_usd)} stopped`]],
+  simnote:"Calculated on a real month: 89\u00a0326 payments the model never saw in training. We assume that checks are instant and correct.", table:"Show the numbers in a table", th:["Share checked","Checks","Model stops","Random","Fraud found"],
+  q_h:"Take the analyst's seat", q_p:(d)=>`This is one real day: ${num(d.payments)} payments, ${d.fraud_cases} of them fraud. The system moved the 10 most important to the top. Hold or release each one and see the right answer.`,
+  tally:(a,b,n)=>`<span>Fraud stopped: <b>${a}</b></span><span>Honest payments held for nothing: <b>${b}</b></span><span>Left: <b>${n}</b></span>`, risk:"Risk", band:{high:"High risk",medium:"Medium risk",low:"Low risk"}, rk:(b,s)=>`${b}: ${s} of 100`, when:h=>`at ${hh(h)}`,
+  why:"Why does the model think so?", dn:"lowers risk", up:"raises risk", hold:"Hold and call", rel:"Release the payment", next:"Next payment", again:"Start again",
+  r:{hf:"Right. It was fraud, and the thief did not get the money.",hh:"It was an honest client. The call is a small nuisance, but no money was lost.",rf:"It was fraud. The money went to the thief.",rh:"Right. It was an honest client."},
+  s_h:"Which signs give a thief away?", s_p:"Pick a sign and see how the share of fraud changes in real payments. The dashed line is the average.", avg:p=>`average ${p}`,
+  signs:{card_risk:["Similar cards","When similar cards already had a lot of fraud, the risk grows several times."],c1:["Addresses and contacts","When many different addresses, emails or phones are linked to a card, different people may be using it."],uid_tx_last_1h:["Payment speed","A thief is in a hurry: the more payments in an hour, the higher the risk."],address_missing:["Address","Without a billing address there is more than four times as much fraud."],ip_hidden:["Hidden IP","Payments that hide their internet address have more fraud."],amt_to_uid_mean:["Amount","A large amount is not a sign by itself: the bars are almost equal. The model reads it together with other signs."]},
+  bins:{card_risk:(a,b)=>b===null?`${pc(a)} and more`:`${pc1(a).replace("<0.1%","0%")} – ${pc1(b)}`,c1:(a,b)=>b===null?`${a} and more`:b-a===1?`${a}`:a===0?"0 – 1":`${a} – ${b-1}`,uid_tx_last_1h:(a,b)=>b===null?`${a} payments and more`:b-a===1?`${a} payment${a===1?"":"s"}`:`${a} – ${b-1} payments`,address_missing:a=>a?"No address":"Address given",ip_hidden:a=>a?"IP is hidden":"IP is open",amt_to_uid_mean:(a,b)=>b===null?`${a} times the usual and more`:a===0?"Less than half the usual":`${a} – ${b} times the usual`},
+  n:n=>`${num(n)} payments`, hyp:"“Most likely”: the data owner does not disclose the exact meaning of these counters. This is our best guess, checked on the data.",
+  t_h:"Raise the risk yourself", t_p:"An ordinary client paid 5 times before, about 41 USD each time. Now it is 41 USD again. Add suspicious signs.",
+  tog:{same:["The same amount 5 times","similar device, within 24 hours"],speed:["5 payments in an hour","the last one 2 minutes ago"],proxy:["Hidden IP address","anonymous proxy"],addr:["No billing address",""],card:["A lot of fraud on similar cards","20%, usually 3.5%"],big:["The amount is 10 times larger","412 USD instead of 41 USD"],linked:["20 different addresses, emails or phones linked to the card","usually 1 – 2, the meaning is our best guess"]},
+  l_h:"What can the system not do?", lim:d=>["When a client is tricked and sends the money himself, the model does not see it: the card and the phone are his own. That needs a check of the recipient's account.","The data is real but foreign (IEEE-CIS). A bank in Azerbaijan must retrain the model on its own data."],
+  foot:["Code (GitHub)","API","First demo"], err:"The data did not load. Refresh the page.",
+  R:{amount:"Amount",speed:"Payment speed",testing:"Repeats",history:"Client history",time:"Time",device:"Device and network",email:"Email",address:"Address",card:"Kind of card",product:"Kind of product",linked:"Addresses and contacts of the card (most likely)",card_past:"Earlier payments with the card (most likely)"},
+  D:{first:"First payment, nothing to compare with",amt:(k,m)=>k>=2?`${x(k)} times the usual payment (${m})`:`This client's average payment: ${m}`,speed:(h,d)=>d?`${h} in the last hour, ${d} in 24 hours`:"No other payments in 24 hours",same:n=>`The same amount ${n} times in 24 hours`,small:n=>`${n} small payments with similar cards`,norep:"No suspicious repeats",newc:"New client",old:(n,d)=>`${n} earlier payments, card used for ${d} days`,proxy:"The IP address is hidden",newdev:"New device",mob:"Phone",desk:"Computer",nodev:"No device data",rmail:e=>`Recipient email: ${e}`,nomail:"No recipient email",noaddr:"No billing address",fails:n=>`${n} mismatches`,addrok:"Address given",card:p=>`Fraud on similar cards: ${p}, average ${pc1(D.base_rate)}`,prod:p=>`Fraud with this product: ${p}, average ${pc1(D.base_rate)}`,linked:n=>n<3?"Few addresses and contacts, which is usual":`About ${n} different addresses, emails or phones, usually 1 – 2`,past:n=>n?`About ${n} earlier payments`:"The payment system sees no earlier payments"} }
+};
+let L = new URLSearchParams(location.search).get("lang"); if (!T[L]) L = "az";
+let D = null, cap = 4, sel = 0, sign = "card_risk", turn = 0, done = {};
+const $ = id => document.getElementById(id), score = r => Math.min(99,Math.max(1,Math.round(r.risk_score*100))), link = t => Math.max(t.c1||0,t.c2||0,t.c6||0,t.c11||0);
 
-const form = document.getElementById("form");
-const NUMBER_FIELDS = ["amt", "hour", "uid_prev_mean_amt", "uid_tx_last_24h", "uid_tx_last_1h", "uid_prev_tx", "uid_same_amt_prev"];
-let base = { ...EXAMPLES[0].tx };   // hidden fields come from the chosen example
-let current = EXAMPLES[0];
-let edited = false;
-
-function fillForm(tx) {
-  for (const el of form.elements) {
-    if (!el.name) continue;
-    const v = tx[el.name];
-    el.value = v === null || v === undefined ? "" : v;
+function drawSim() {
+  const t = T[L], c = D.curve[cap], s = c.stopped_usd/D.fraud_usd, share = v => (v*100)+"%";
+  $("capt").innerHTML = t.cap(c.reviews,share(c.share)); $("cap").value = cap; $("cap").setAttribute("aria-valuetext",num(c.reviews));
+  $("stop").style.transform = `scaleX(${s})`; $("sv").textContent = k$(c.stopped_usd)+" ("+pc(s)+")"; $("lv").textContent = k$(D.fraud_usd-Math.round(c.stopped_usd/1000)*1000);
+  $("facts").innerHTML = t.facts(c).map(([a,b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+  const W = innerWidth<=560 ? 330 : 600, H = 270, l = 46, r = 14, top = 14, bot = 48, X = v => l+(W-l-r)*v/.05, Y = v => H-bot-(H-bot-top)*v/D.fraud_usd;
+  const path = k => "M"+[[0,0],...D.curve.map(p => [p.share,p[k]])].map(([a,b]) => X(a).toFixed(1)+" "+Y(b).toFixed(1)).join("L");
+  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t.curve}">
+    ${[0,.25,.5,.75,1].map(g => `<line x1="${l}" x2="${W-r}" y1="${Y(g*D.fraud_usd)}" y2="${Y(g*D.fraud_usd)}" stroke="#dfe5ef"/><text x="${l-8}" y="${Y(g*D.fraud_usd)+5}" text-anchor="end">${pc(g)}</text>`).join("")}
+    ${[.01,.02,.03,.04,.05].map(g => `<text x="${X(g)}" y="${H-bot+20}" text-anchor="middle">${pc(g)}</text>`).join("")}<text x="${(l+W-r)/2}" y="${H-6}" text-anchor="middle">${t.xax}</text>
+    <line x1="${X(c.share)}" x2="${X(c.share)}" y1="${top}" y2="${H-bot}" stroke="var(--ink)" stroke-dasharray="3 3"/>
+    <path d="${path("random_usd")}" fill="none" stroke="var(--grey)" stroke-width="2"/><path d="${path("stopped_usd")}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>
+    <circle cx="${X(c.share)}" cy="${Y(c.random_usd)}" r="5" fill="var(--grey)" stroke="#fff" stroke-width="2"/><circle cx="${X(c.share)}" cy="${Y(c.stopped_usd)}" r="6" fill="var(--blue)" stroke="#fff" stroke-width="2"/>
+    <text class="strong" x="${X(.05)}" y="${Y(D.curve[9].stopped_usd)-12}" text-anchor="end">${t.model}</text><text class="strong" x="${X(.05)}" y="${Y(D.curve[9].random_usd)-10}" text-anchor="end">${t.rnd}</text>
+    <rect id="hit" x="${l}" y="${top}" width="${W-l-r}" height="${H-bot-top}" fill="transparent" style="cursor:pointer"/></svg>`;
+}
+function detail(g,t) {
+  const d = T[L].D;
+  switch (g) {
+    case "amount": return t.uid_prev_mean_amt ? d.amt(t.amt/t.uid_prev_mean_amt,usd(t.uid_prev_mean_amt)) : d.first;
+    case "speed": return d.speed(t.uid_tx_last_1h,t.uid_tx_last_24h);
+    case "testing": return t.device_same_amt_24h ? d.same(t.device_same_amt_24h) : t.card_small_tx_24h ? d.small(t.card_small_tx_24h) : d.norep;
+    case "history": return t.uid_prev_tx ? d.old(t.uid_prev_tx,t.d1||0) : d.newc;
+    case "time": return T[L].when(t.hour);
+    case "device": return t.ip_hidden ? d.proxy : t.new_device===1 ? d.newdev : t.device_type==="mobile" ? d.mob : t.device_type==="desktop" ? d.desk : d.nodev;
+    case "email": return t.r_emaildomain ? d.rmail(t.r_emaildomain) : d.nomail;
+    case "address": return t.address_missing ? d.noaddr : t.match_fails ? d.fails(t.match_fails) : d.addrok;
+    case "card": return d.card(pc1(t.card_risk));
+    case "product": return d.prod(pc1(D.evidence_product[t.product_cd]));
+    case "linked": return d.linked(link(t));
+    case "card_past": return d.past(t.c13);
   }
 }
-
-function buildPayload() {
-  const payload = { ...base };
-  for (const el of form.elements) {
-    if (!el.name) continue;
-    if (NUMBER_FIELDS.includes(el.name)) payload[el.name] = el.value === "" ? null : Number(el.value);
-    else payload[el.name] = el.value === "" ? null : el.value;
-  }
-  // The model compares recipient and payer domains; keep them consistent with the form
-  if (base.r_emaildomain !== null) payload.r_emaildomain = payload.p_emaildomain;
-  return payload;
+function drawQueue() {
+  const t = T[L], q = D.queue, h = Object.entries(done);
+  $("tally").innerHTML = t.tally(usd(h.reduce((s,[i,a]) => s+(a==="h"&&q[i].is_fraud?q[i].tx.amt:0),0)),h.filter(([i,a]) => a==="h"&&!q[i].is_fraud).length,q.length-h.length);
+  $("queue").innerHTML = q.map((p,i) => { const a = done[i], ok = a && (a==="h")===!!p.is_fraud; return `<li><button type="button" data-i="${i}" aria-pressed="${i===sel}"><span><b>${usd(p.tx.amt)}</b><small>${t.when(p.tx.hour)}</small></span><span><small>${t.risk} ${score(p.result)}</small><span class="meter" style="display:block"><i style="width:${score(p.result)}%"></i></span></span><i class="mk ${a?(ok?"y":"n"):""}">${a?(ok?"✓":"✕"):""}</i></button></li>`; }).join("");
+  const p = q[sel], r = p.result, rs = [...r.reasons].filter(z => Math.abs(z.contribution)>.1).sort((a,b) => Math.abs(b.contribution)-Math.abs(a.contribution)).slice(0,5).sort((a,b) => b.contribution-a.contribution), m = Math.max(...rs.map(z => Math.abs(z.contribution)),1), a = done[sel], left = q.some((_,i) => !done[i]);
+  $("pay").innerHTML = `<p class="sum">${usd(p.tx.amt)}</p><span class="risk ${r.band}">${t.rk(t.band[r.band],score(r))}</span>
+    <div class="key"><h3 style="margin:0;color:var(--ink)">${t.why}</h3><span><i style="font-style:normal">${t.dn}</i><i style="font-style:normal">${t.up}</i></span></div>
+    <ul class="why">${rs.map(z => `<li><div><b>${t.R[z.group]}</b><small>${detail(z.group,p.tx)}</small></div><div class="lr" role="img" aria-label="${z.contribution>0?t.up:t.dn}"><i class="${z.contribution>0?"up":"dn"}" style="width:${100*Math.abs(z.contribution)/m}%"></i></div></li>`).join("")}</ul>
+    ${rs.some(z => z.group==="linked"||z.group==="card_past")?`<p class="note">${t.hyp}</p>`:""}
+    ${a ? `<div class="res ${(a==="h")===!!p.is_fraud?"low":"high"}" role="status"><p>${t.r[a+(p.is_fraud?"f":"h")]}</p><button type="button" class="act" id="${left?"next":"again"}">${left?t.next:t.again}</button></div>` : `<div class="acts"><button type="button" class="act p" data-a="h">${t.hold}</button><button type="button" class="act" data-a="r">${t.rel}</button></div>`}`;
 }
-
-function showPayload() {
-  const payload = buildPayload();
-  const visible = new Set([...form.elements].map(e => e.name).filter(Boolean));
-  document.getElementById("hidden-count").textContent = Object.keys(payload).filter(k => !visible.has(k)).length;
-  document.getElementById("payload").textContent = JSON.stringify(payload, null, 2);
+function drawSigns() {
+  const t = T[L], b = D.evidence[sign], max = Math.max(...b.map(z => z.fraud_rate),.06)*1.18;
+  $("tabs").innerHTML = Object.keys(t.signs).map(k => `<button type="button" data-s="${k}" aria-pressed="${k===sign}">${t.signs[k][0]}</button>`).join("");
+  $("say").textContent = t.signs[sign][1];
+  $("bars").innerHTML = b.map(z => `<div class="bar"><div>${t.bins[sign](z.from,z.to)}<br><small>${t.n(z.n)}</small></div><div class="t"><i class="${z.fraud_rate>2*D.base_rate?"hot":""}" style="transform:scaleX(${z.fraud_rate/max})"></i><span class="avg" style="left:${100*D.base_rate/max}%"></span><em style="left:${100*Math.max(z.fraud_rate,D.base_rate)/max}%">${pc1(z.fraud_rate)}</em></div></div>`).join("");
+  $("snote").textContent = t.avg(pc1(D.base_rate))+(sign==="c1"?". "+t.hyp:"");
 }
-
-function pct(p) {
-  if (p < 0.001) return "<0.1%";
-  return (p * 100).toFixed(p < 0.1 ? 1 : 0) + "%";
+function growSigns() { document.querySelectorAll("#bars .t i").forEach((e,i) => go(e,[{transform:"scaleX(0)"},{transform:e.style.transform}],300,i*40)); document.querySelectorAll("#bars .t em").forEach((e,i) => go(e,[{opacity:0},{opacity:1}],150,200+i*40)); }
+// The check on the overview: a base payment (a real one or an ordinary one) + the fields the visitor changed
+const SAFE = {amt:41,mean:41,hour:0,link:1,past:0,card:.02,addr:0,ip:0}, BAD = {amt:412,mean:41,hour:5,link:20,past:0,card:.2,addr:1,ip:1};
+let last = 0, view = "over", form = {...BAD}, base = null, row = -1, touched = new Set(Object.keys(BAD)), cmp = {};
+function body(f, from, keys) {
+  const b = from ? {...from} : {...D.try_base, uid_prev_tx:5, usual_hour_share:null, new_device:0, new_recipient_email:null, uid_tx_last_1h:0, uid_tx_last_24h:0, uid_spent_24h:0, secs_since_prev_tx:604800, card_small_tx_24h:0, device_same_amt_24h:0, card_same_amt_7d:0, device_new_cards_24h:0};
+  const has = k => keys.has(k);
+  if (has("amt")) b.amt = f.amt;
+  if (has("mean")) { b.uid_prev_mean_amt = f.mean||null; b.uid_prev_max_amt = f.mean ? f.mean*1.5 : null; if (f.mean && !b.uid_prev_tx) b.uid_prev_tx = 5; }
+  if (has("hour")) { b.uid_tx_last_1h = f.hour; b.uid_tx_last_24h = Math.max(f.hour,from?b.uid_tx_last_24h:0); if (f.hour) { b.secs_since_prev_tx = 120; b.uid_spent_24h = f.hour*(f.mean||f.amt); b.uid_prev_tx = Math.max(b.uid_prev_tx,f.hour)+(from?0:f.hour); } }
+  if (has("link")) { b.c1 = b.c2 = f.link; b.c6 = b.c11 = Math.max(1,Math.round(f.link*.75)); }
+  if (has("past")) { b.c13 = f.past; b.c14 = f.past ? 1 : 0; }
+  if (has("card")) b.card_risk = f.card; if (has("addr")) b.address_missing = f.addr; if (has("ip")) b.ip_hidden = f.ip;
+  return b;
 }
-
-function render(score, threshold) {
-  const p = score.fraud_probability;
-  const level = p >= threshold ? "high" : p >= 0.10 ? "mid" : "low";
-  document.getElementById("empty").hidden = true;
-  document.getElementById("output").hidden = false;
-
-  const prob = document.getElementById("prob");
-  prob.textContent = pct(p);
-  prob.className = "prob " + level;
-  prob.style.background = "none";
-
-  const fill = document.getElementById("fill");
-  fill.style.width = Math.max(p * 100, 1) + "%";
-  fill.style.background = `var(--${level})`;
-  document.getElementById("threshold-mark").style.left = threshold * 100 + "%";
-  document.getElementById("threshold-label").textContent = "alert at " + pct(threshold);
-  document.getElementById("expected-loss").textContent =
-    "expected loss: $" + score.expected_loss_usd.toFixed(2) + " (probability × amount, for sorting the review queue)";
-
-  const verdict = document.getElementById("verdict");
-  verdict.className = "verdict " + level;
-  verdict.innerHTML = {
-    high: "🚨 Send to manual review<small>Among the riskiest 1% of payments, where analysts focus their time.</small>",
-    mid:  "⚠️ Approve, but monitor<small>Clearly above average risk, yet below the alert threshold.</small>",
-    low:  "✅ Approve<small>Looks like normal behaviour for this customer.</small>",
-  }[level];
-
-  const ratio = p / 0.035;
-  document.getElementById("ratio").textContent = ratio >= 1 ? ratio.toFixed(1) + "× higher" : (1 / ratio).toFixed(0) + "× lower";
-  document.getElementById("threshold").textContent = pct(threshold);
-
-  const truthRow = document.getElementById("truth-row");
-  truthRow.hidden = edited;
-  const truth = document.getElementById("truth");
-  truth.textContent = current.label ? "Confirmed fraud" : "Legitimate payment";
-  truth.className = "truth " + (current.label ? "high" : "low");
-  truth.style.background = "none";
+const ask = async b => { const q = await fetch("/explain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); if (!q.ok) throw 0; return q.json(); };
+const topReasons = r => { const a = r.reasons.filter(z => Math.abs(z.contribution)>.1).sort((a,b) => Math.abs(b.contribution)-Math.abs(a.contribution)).slice(0,5).sort((a,b) => b.contribution-a.contribution); return [a,Math.max(...a.map(z => Math.abs(z.contribution)),1)]; };
+const bar = (z,m) => `<div class="lr" role="img" aria-label="${z.contribution>0?T[L].up:T[L].dn}"><i class="${z.contribution>0?"up":"dn"}" style="width:${100*Math.abs(z.contribution)/m}%"></i></div>`;
+function drawForm() {
+  const t = T[L], n = (k,max) => `<label class="fld"><span>${t.f[k]}</span><input type="number" inputmode="decimal" data-f="${k}" min="${k==="amt"?1:0}" max="${max}" step="any" value="${form[k]===null?"":form[k]}"></label>`;
+  const near = [.02,.035,.2].reduce((a,b) => Math.abs(b-form.card)<Math.abs(a-form.card)?b:a), sel = (k,vs,v) => `<label class="fld"><span>${t.f[k]}</span><select data-f="${k}">${vs.map((x,i) => `<option value="${x}" ${x===v?"selected":""}>${t.o[k][i]}</option>`).join("")}</select></label>`;
+  $("form").innerHTML = n("amt",100000)+n("mean",100000)+n("hour",50)+n("link",500)+n("past",1000)+sel("card",[.02,.035,.2],near)+sel("addr",[0,1],form.addr)+sel("ip",[0,1],form.ip);
 }
-
-async function score() {
-  const button = document.getElementById("submit");
-  const error = document.getElementById("error");
-  error.hidden = true;
-  button.disabled = true;
-  button.textContent = "Scoring…";
-  try {
-    const res = await fetch("/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildPayload()),
-    });
-    if (!res.ok) throw new Error(res.status === 422 ? "Please check the fields: amount must be positive, hour 0–23." : "Server error " + res.status);
-    const body = await res.json();
-    render(body, body.threshold);
-  } catch (e) {
-    error.textContent = e.message || "Could not reach the API.";
-    error.hidden = false;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Score transaction";
-  }
+async function drawCheck() {
+  const mine = ++turn, t = T[L], b = body(form,base,touched);
+  $("which").textContent = row>=0 && !touched.size ? t.real(usd(b.amt)) : t.own;
+  document.querySelectorAll("#tbl tbody tr").forEach((r,i) => r.classList.toggle("on",i===row && !touched.size));
+  try { const r = await ask(b); if (mine!==turn) return; const [a,m] = topReasons(r);
+    $("out").className = "out "+r.band; $("out").innerHTML = `<small>${t.score}</small><div><span class="n" aria-hidden="true"></span> <span class="of">${t.of}</span></div><div class="lv">${t.band[r.band]}</div><div class="gz" role="img" aria-label="${t.safeu}: ${score(r)}"><span></span><span></span><span></span><i></i></div><div class="do"><small>${t.todo}</small><b>${t.act[r.band][0]}</b>${t.act[r.band][1]}</div>`;
+    moveRisk(score(r)); $("why").innerHTML = a.map(z => `<li><div><b>${t.R[z.group]}</b><small>${detail(z.group,b)}</small></div>${bar(z,m)}</li>`).join(""); moveReasons(a,m); $("wnote").textContent = a.some(z => z.group==="linked"||z.group==="card_past") ? t.hyp : "";
+  } catch { if (mine===turn) $("which").textContent = t.err; }
 }
-
-const examplesBox = document.getElementById("examples");
-for (const ex of EXAMPLES) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.dataset.id = ex.id;
-  b.innerHTML = `${ex.title}<small>${ex.note}</small>`;
-  b.addEventListener("click", () => {
-    current = ex; base = { ...ex.tx }; edited = false;
-    examplesBox.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
-    fillForm(ex.tx); showPayload(); score();
-  });
-  examplesBox.appendChild(b);
+function drawOver() {
+  const t = T[L], c = D.curve[4], v = [num(D.payments),k$(D.fraud_usd),k$(c.stopped_usd),num(D.high_risk)], s = t.kpis(D,c);
+  $("kpis").innerHTML = v.map((x,i) => `<div class="kpi ${["","r","g","r"][i]}"><div><span>${t.kpi[i]}</span><b>${x}</b><small>${s[i]}</small></div></div>`).join("");
+  $("tbl").innerHTML = `<thead><tr>${t.tb.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${D.queue.map((p,i) => `<tr data-r="${i}"><td>${hh(p.tx.hour)}</td><td><button type="button">${usd(p.tx.amt)}</button></td><td>${score(p.result)}</td><td><span class="tag ${p.result.band}">${t.act[p.result.band][0]}</span></td></tr>`).join("")}</tbody>`;
+  const one = (k,f,n) => `<div class="cmp ${k==="safe"?"low":"high"}"><h3>${n}</h3><ul>${t.cr(f).map(x => `<li>${x}</li>`).join("")}</ul><p class="r">${cmp[k]?`${t.score}: ${score(cmp[k])} ${t.of}. ${t.act[cmp[k].band][0]}`:""}</p><button type="button" data-c="${k}">${t.put}</button></div>`;
+  $("cmp").innerHTML = one("safe",SAFE,t.safe)+one("bad",BAD,t.bad);
+  drawForm(); drawCheck();
 }
-
-form.addEventListener("input", () => { edited = true; showPayload(); });
-form.addEventListener("submit", e => { e.preventDefault(); score(); });
-
-// Open with a scored example so visitors see a result immediately.
-// ?example=legit|medium|fraud picks which one (handy for sharing links).
-const startId = new URLSearchParams(location.search).get("example") || "fraud";
-(examplesBox.querySelector(`[data-id="${startId}"]`) || examplesBox.lastChild).click();
+// One real day. Marked payments keep their own minute; the released ones are spread evenly inside their hour
+const COL = ["--green","--focus","--red"], css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let grown = false, P = [], now = 0, run = false, tick = 0, pick = null, hit = [], day = 7;
+const clock = m => String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m%60)).padStart(2,"0"), life = () => +$("sp").value*2.1;
+function setLive() {
+  P = D.live.marked.map(([t,b,f,a]) => ({t,b,f,a})); D.live.released_per_hour.forEach((n,h) => { for (let i=0;i<n;i++) P.push({t:h*60+60*(i+.5)/n,b:0}); });
+  P.forEach((p,i) => p.j = (i*.618034)%1); P.sort((a,b) => a.t-b.t);
+}
+function drawLive() {
+  const t = T[L], v = $("sp").value || "48"; $("sp").innerHTML = [24,48,120].map((x,i) => `<option value="${x}">${t.spds[i]}</option>`).join(""); $("sp").value = v;
+  $("play").textContent = run ? t.pause : now>=1440 ? t.replay : t.play; if (view==="over") paint();
+}
+function paint() {
+  const t = T[L], cv = $("cv"), g = cv.getContext("2d"), W = cv.clientWidth, H = cv.clientHeight, d = devicePixelRatio||1, S = life(); if (!W) return;
+  if (cv.width!==Math.round(W*d) || cv.height!==Math.round(H*d)) { cv.width = Math.round(W*d); cv.height = Math.round(H*d); }
+  const ink = css("--ink"), soft = css("--soft"), col = COL.map(css), gx = W*.4, k = H/340, Y = [258*k,148*k,62*k], R = [54*k,22*k,18*k], small = W<520;
+  g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,W,H); g.font = `600 15px ${css("--font")}`; g.fillStyle = soft; g.textAlign = "left"; g.fillText(t.pays,0,16);
+  g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(gx,28); g.lineTo(gx,H-6); g.stroke(); g.fillStyle = ink; g.textAlign = "center"; g.fillText(t.mdl,gx,16); hit = [];
+  for (const p of P) { const q = (now-p.t)/S; if (q<0) break; if (q>1) continue;
+    const X = q*W, a = H*.52+(p.j-.5)*H*.72, b = Y[p.b]+(p.j-.5)*2*R[p.b], e = Math.min(1,Math.max(0,(X-gx)/(W*.17))), y = a+(b-a)*e*e*(3-2*e), rad = X<gx ? 3 : p.b ? (small?6:7) : 3;
+    g.globalAlpha = X>W*.94 ? Math.max(0,(W-X)/(W*.06)) : 1; g.fillStyle = X<gx ? css("--grey") : col[p.b]; g.beginPath(); g.arc(X,y,rad,0,7); g.fill();
+    const s = (X-gx)/(W*.07); if (p.b && s>=0 && s<1 && !calm.matches) { g.globalAlpha = .55*(1-s); g.strokeStyle = col[p.b]; g.lineWidth = 2; g.beginPath(); g.arc(X,y,rad+16*(1-(1-s)**3),0,7); g.stroke(); g.globalAlpha = 1; }
+    if (p.b && X>=gx) { hit.push([X,y,p]); if (p===pick) { g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.arc(X,y,rad+5,0,7); g.stroke(); } } }
+  g.globalAlpha = 1; g.textAlign = "right"; [2,1,0].forEach(b => { const w = g.measureText(t.lanes[b]).width, y = Y[b]-R[b]-8; g.fillStyle = css("--sheet"); g.globalAlpha = .88; g.fillRect(W-w-8,y-15,w+8,20); g.globalAlpha = 1; g.fillStyle = ink; g.fillText(t.lanes[b],W-2,y); });
+  const done = P.filter(p => p.t<=now-S*.4), m = done.filter(p => p.b), f = m.filter(p => p.f), v = [clock(Math.min(now,1439)),num(done.length),num(m.length),num(f.length)];
+  if (!$("cnt").children.length || $("cnt").dataset.l!==L) { $("cnt").dataset.l = L; $("cnt").innerHTML = t.cnt.map(x => `<div><dt>${x}</dt><dd></dd></div>`).join(""); }
+  $("cnt").querySelectorAll("dd").forEach((e,i) => e.textContent = v[i]); $("tm").value = Math.min(1440,now); cv.setAttribute("aria-label",t.cnt.map((x,i) => `${x}: ${v[i]}`).join(", "));
+}
+function frame(ts) { if (!run) return; now += Math.min(.05,(ts-tick)/1000)*+$("sp").value; tick = ts; if (view!=="over") { run = false; drawLive(); return; } if (now>1440+life()) { run = false; now = 1440+life(); const e = D.days.find(d => d.live); $("dinfo").textContent = T[L].over_t(e.fraud_cases-P.filter(p => p.b && p.f).length); drawLive(); return; } paint(); requestAnimationFrame(frame); }
+function toggle() { if (!run && now>=1440) { now = 0; pick = null; $("dinfo").textContent = ""; } run = !run; drawLive(); if (run) { tick = performance.now(); requestAnimationFrame(frame); } }
+function drawDays() {
+  const t = T[L], m = Math.max(...D.days.map(d => d.fraud_usd)), px = v => Math.round(180*v/m);
+  $("days").innerHTML = D.days.map((d,i) => `<button type="button" data-d="${i}" aria-pressed="${i===day}" aria-label="${t.g_i(d)}"><span class="no" style="height:${px(d.fraud_usd-d.noticed_usd)}px"></span><span class="yes" style="height:${px(d.noticed_usd)}px"></span>${d.day}</button>`).join("");
+  if (!grown && view==="over") { grown = true; document.querySelectorAll("#days button").forEach((b,i) => b.querySelectorAll("span").forEach(e => go(e,[{transform:`translateY(${px(D.days[i].fraud_usd)}px) scaleY(0)`},{transform:"none"}],450,i*15))); }
+  sayDay();
+}
+function sayDay() {
+  const t = T[L]; $("gday").textContent = t.g_i(D.days[day])+(D.days[day].live?" "+t.g_l:"");
+}
+$("play").addEventListener("click",() => { if (D) toggle(); }); $("tm").addEventListener("input",e => { now = +e.target.value; pick = null; $("play").textContent = T[L][run?"pause":"play"]; if (D) paint(); }); addEventListener("resize",() => { if (D && view==="over") paint(); });
+$("cv").addEventListener("click",e => { const b = $("cv").getBoundingClientRect(), X = e.clientX-b.left, Y = e.clientY-b.top; let best = 26, p = null; for (const [a,c,q] of hit) { const z = Math.hypot(a-X,c-Y); if (z<best) { best = z; p = q; } }
+  if (!p) return; pick = p; run = false; drawLive(); $("dinfo").textContent = T[L].dot(usd(p.a),clock(p.t),T[L].lanes[p.b],p.f); rise($("dinfo"),150); });
+// Motion helpers. Nothing moves when the visitor asked the system for less motion
+const calm = matchMedia("(prefers-reduced-motion:reduce)"), go = (e,k,ms,delay=0) => { if (e && !calm.matches) e.animate(k,{duration:ms,delay,easing:"cubic-bezier(.2,0,0,1)",fill:"backwards"}); };
+const rise = (e,ms=300,delay=0) => go(e,[{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],ms,delay);
+let counting = 0, width = {};
+function moveRisk(to) {   // the number and the marker travel together from the previous risk to the new one
+  const from = last, n = $("out").querySelector(".n"), p = $("out").querySelector(".gz i"), t0 = performance.now(), me = ++counting; last = to;
+  const put = v => { n.textContent = Math.round(v); p.style.transform = `translateX(${v}%)`; };
+  if (calm.matches || from===to) return put(to);
+  const step = ts => { if (me!==counting) return; const q = Math.min(1,Math.max(0,(ts-t0)/450)), e = 1-(1-q)**3; put(from+(to-from)*e); if (q<1) requestAnimationFrame(step); }; put(from); requestAnimationFrame(step);
+}
+function moveReasons(a, m) {   // every reason bar starts from its previous length
+  const old = width; width = {};
+  $("why").querySelectorAll("li").forEach((li,i) => { const z = a[i], w = Math.abs(z.contribution)/m, o = old[z.group]; width[z.group] = w*Math.sign(z.contribution);
+    if (o===undefined) rise(li); const from = o!==undefined && Math.sign(o)===Math.sign(z.contribution) ? Math.abs(o)/w : 0; if (Math.abs(from-1)>.01) go(li.querySelector(".lr i"),[{transform:`scaleX(${from})`},{transform:"none"}],450); });
+}
+const topOf = () => { if (innerWidth<=1120) $("check").scrollIntoView({block:"start"}); };
+function draw() {
+  const t = T[L]; document.documentElement.lang = L; const hd = {over:[t.o_h,t.o_p],check:[t.f_h,t.f_p],queue:[t.q_h,D?t.q_p(D.day):""],signs:[t.s_h,t.s_p],money:[t.m_h,t.m_p]}[view]; document.title = "Fraud Detection: "+hd[0]; $("h1").textContent = hd[0]; $("hp").textContent = hd[1];
+  document.querySelectorAll("[data-nav]").forEach(e => e.textContent = t.nav[e.dataset.nav]); document.querySelectorAll("[data-v]").forEach(b => b.dataset.v===view ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current")); document.querySelectorAll("[data-view]").forEach(e => e.hidden = e.dataset.view!==view);
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t[e.dataset.t]); document.querySelectorAll("[data-l]").forEach(b => b.setAttribute("aria-pressed",b.dataset.l===L));
+  $("foot").innerHTML = ["https://github.com/emiliaismailova3/fraud-detection-pipeline","/docs"].map((u,i) => `<a href="${u}">${t.foot[i]}</a>`).join("")+"<span>Emiliia Ismailova</span>";
+  if (!D) return;
+  $("lim").innerHTML = t.lim(D).map(s => `<li>${s}</li>`).join("");
+  $("tab").innerHTML = `<table><tr>${t.th.map(h => `<th>${h}</th>`).join("")}</tr>${D.curve.map(c => `<tr><td>${c.share*100}%</td><td>${num(c.reviews)}</td><td>${num(c.stopped_usd)} USD</td><td>${num(c.random_usd)} USD</td><td>${num(c.fraud_found)}</td></tr>`).join("")}</table>`;
+  drawLive(); drawDays(); drawSim(); drawQueue(); drawSigns(); drawOver();
+}
+const near = e => { const b = $("hit").getBoundingClientRect(), v = .05*(e.clientX-b.left)/b.width; let j = 0; D.curve.forEach((c,i) => { if (Math.abs(c.share-v)<Math.abs(D.curve[j].share-v)) j = i; }); if (j!==cap) { cap = j; drawSim(); } };
+$("chart").addEventListener("pointermove",e => { if (D && e.target.id==="hit" && e.pointerType==="mouse") near(e); }); $("chart").addEventListener("click",e => { if (D && e.target.id==="hit") near(e); });
+$("cap").addEventListener("input",e => { cap = +e.target.value; if (D) drawSim(); });
+document.addEventListener("input",e => { const k = e.target.dataset.f; if (!k) return; const x = e.target.value, v = Number(x);
+  if (x==="" ? k!=="mean" : !(v>=0 && v<=Number(e.target.max||1)) || (k==="amt" && v<1)) return;   // wait until the number makes sense
+  form[k] = x==="" ? null : ["hour","link","past"].includes(k) ? Math.round(v) : v; touched.add(k); drawCheck(); });
+document.addEventListener("click",e => { const b = e.target.closest("button"); if (!b) return; const s = b.dataset, phone = innerWidth<=880, show = () => phone && $("pay").scrollIntoView({block:"start"});
+  if (s.l) { L = s.l; history.replaceState(null,"",`?lang=${L}#${view}`); draw(); } if (s.v && s.v!==view) { view = s.v; if (view==="check") { last = 0; width = {}; } history.replaceState(null,"",`?lang=${L}#${view}`); draw(); scrollTo(0,0); rise(document.querySelector(`[data-view="${view}"]`),200); if (view==="signs" && D) growSigns(); } if (!D) return;
+  if (s.c) { form = {...(s.c==="safe"?SAFE:BAD)}; base = null; row = -1; touched = new Set(Object.keys(form)); drawForm(); drawCheck(); topOf(); }
+  if (s.i) { sel = +s.i; drawQueue(); phone ? show() : document.querySelector(`[data-i="${sel}"]`).focus(); }
+  if (s.a) { done[sel] = s.a; drawQueue(); rise(document.querySelector("#pay .res")); ($("next")||$("again")).focus({preventScroll:true}); }
+  if (b.id==="next") { const n = D.queue.length; for (let j=1;j<=n;j++) if (!done[(sel+j)%n]) { sel = (sel+j)%n; break; } drawQueue(); show(); document.querySelector('[data-a="h"]').focus({preventScroll:true}); }
+  if (b.id==="again") { done = {}; sel = 0; drawQueue(); show(); }
+  if (s.d) { day = +s.d; document.querySelectorAll("[data-d]").forEach(x => x.setAttribute("aria-pressed",+x.dataset.d===day)); sayDay(); rise($("gday"),150); }
+  if (s.s) { sign = s.s; drawSigns(); growSigns(); document.querySelector(`[data-s="${sign}"]`).focus(); } });
+document.addEventListener("click",e => { const tr = e.target.closest("tr[data-r]"); if (!tr || !D) return; row = +tr.dataset.r; const x = D.queue[row].tx; base = x; touched = new Set();
+  form = {amt:x.amt,mean:x.uid_prev_mean_amt===null?null:Math.round(x.uid_prev_mean_amt*100)/100,hour:x.uid_tx_last_1h||0,link:link(x),past:x.c13,card:x.card_risk,addr:x.address_missing?1:0,ip:x.ip_hidden?1:0}; drawForm(); drawCheck(); topOf(); });
+if (T.az.nav[location.hash.slice(1)]) view = location.hash.slice(1);
+draw();
+fetch("/dashboard-data").then(r => { if (!r.ok) throw 0; return r.json(); }).then(async d => { D = d; setLive(); draw(); if (!matchMedia("(prefers-reduced-motion:reduce)").matches && view==="over") toggle(); const all = new Set(Object.keys(SAFE)); [cmp.safe,cmp.bad] = await Promise.all([SAFE,BAD].map(f => ask(body(f,null,all)))); drawOver(); }).catch(() => { $("err").hidden = false; $("err").textContent = T[L].err; });
 </script>
 </body>
 </html>

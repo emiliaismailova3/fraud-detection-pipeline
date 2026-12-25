@@ -21,9 +21,9 @@ COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
 
 # Then copy only what the service needs to run
-COPY src/__init__.py src/config.py src/preprocess.py src/
+COPY src/__init__.py src/config.py src/preprocess.py src/explain.py src/explainable_config.py src/
 COPY src/api/ src/api/
-COPY models/preprocessor.joblib models/lightgbm.txt models/api_config.json models/
+COPY models/preprocessor.joblib models/lightgbm.txt models/api_config.json models/explainable.txt models/explainable.json models/
 
 # Run as a non-root user: if the app is compromised, the attacker is not root
 RUN useradd --create-home appuser
