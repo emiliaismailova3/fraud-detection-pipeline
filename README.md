@@ -4,17 +4,13 @@ A bank sees tens of thousands of online card payments a month, and its fraud tea
 This project finds payments made with **stolen cards**, moves them to the top of the queue, explains why they look
 suspicious and says what to do: release, ask for confirmation, or hold and call the client.
 
-**▶ Live demo: [fraud-risk-demo.onrender.com](https://fraud-risk-demo.onrender.com)** (Azerbaijani / Russian / English; free hosting, the first request may take a minute)
+**▶ Live demo: [emiliaismailova3.github.io/fraud-detection-pipeline](https://emiliaismailova3.github.io/fraud-detection-pipeline/)** (Azerbaijani / Russian / English; opens at once, the model runs in your browser)
 
 <p align="center"><img src="reports/figures/demo_page.png" width="860" alt="Demo: one real day of payments sorted live by the model, and stolen money by day"></p>
 
 The demo replays one real day: 2,845 payments pass the model, which releases them, asks for confirmation or holds them, and at the end it says how many frauds it missed.
 With the same 893 checks a month, checking simply the largest payments would have saved $76k, the model $238k: three times more.
 You can also change any value of a payment and watch the risk and the reasons move, decide on 10 real payments like a fraud analyst, see which signs give a thief away, and move a slider to see how much money more checks save.
-
-**AI assistant for the analyst.** The model decides, an LLM (gpt-oss-120b on Groq) only words it: why the payment is suspicious and what to tell the client on the phone, in Azerbaijani, Russian or English.
-It receives facts computed by the server, never free text from the visitor, and its answer is shown only if it passes checks: no numbers that are not in the facts, no guess told as a fact, right language, no invented people, nothing about PIN or SMS codes. The greeting and the next steps of the bank are fixed text.
-Otherwise the analyst gets a template built from the same facts, and the page says so ([`src/assistant.py`](src/assistant.py), [tests](tests/test_assistant.py)).
 
 **The model runs in the browser.** [`model.js`](src/api/static/model.js) is a 50-line LightGBM + TreeSHAP engine; [a test](tests/test_browser_model.py) checks that scores and reasons match Python. So the demo can be a static page that answers at once and never sleeps ([`scripts/build_site.py`](scripts/build_site.py)).
 

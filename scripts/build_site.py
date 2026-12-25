@@ -1,7 +1,7 @@
 """The demo as a static site for GitHub Pages: the page, the model and one real day of payments.
 
 A static site never sleeps, and the model runs in the browser (src/api/static/model.js).
-Only the AI assistant still needs the server.   python -m scripts.build_site <folder>
+No server is needed.   python -m scripts.build_site <folder>
 """
 import json
 import shutil
