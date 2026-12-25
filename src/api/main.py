@@ -2,6 +2,7 @@
 
 
 /explain  the explainable model: risk band + reasons. The demo page uses this one.
+/assistant  words the decision for the analyst with an LLM (src/assistant.py).
 /predict  the first model (45 features, mostly coded columns): higher PR-AUC, no reasons.
 
 The request carries the transaction fields plus the customer-history features
@@ -16,15 +17,19 @@ Docs:         http://localhost:8000/docs
 import json
 import math
 from pathlib import Path
+from typing import Literal
 
 import joblib
 import lightgbm as lgb
 import pandas as pd
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from src.assistant import Assistant
 from src.config import CATEGORICAL, MODELS, NUMERIC
 from src.explain import Explainer
 from src.preprocess import as_category
@@ -35,6 +40,7 @@ preprocessor = joblib.load(MODEL_DIR / "preprocessor.joblib")
 booster = lgb.Booster(model_file=str(MODEL_DIR / "lightgbm.txt"))
 api_config = json.loads((MODEL_DIR / "api_config.json").read_text())
 explainer = Explainer(MODEL_DIR)
+assistant = Assistant()
 dashboard = json.loads((STATIC_DIR / "dashboard.json").read_text())
 demo_cases = json.loads((STATIC_DIR / "cases.json").read_text())
 
@@ -169,6 +175,9 @@ app = FastAPI(
 )
 
 
+app.add_middleware(GZipMiddleware, minimum_size=2000)
+# The static copy of the demo (GitHub Pages) calls only the assistant here
+app.add_middleware(CORSMiddleware, allow_origins=["https://emiliaismailova3.github.io"], allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 app.mount("/fonts", StaticFiles(directory=STATIC_DIR / "fonts"), name="fonts")
 
 
@@ -194,7 +203,7 @@ def explain_fields(tx: dict) -> dict:
     return explainer.explain(to_explainable(ExplainRequest(**{k: v for k, v in tx.items() if k in ExplainRequest.model_fields})))
 
 
-@app.get("/dashboard-data", include_in_schema=False)
+@app.get("/dashboard-data.json", include_in_schema=False)
 def dashboard_data() -> dict:
     """Test-month numbers and one real day of payments, explained live by the model."""
     c = explainer.config
@@ -207,6 +216,29 @@ def dashboard_data() -> dict:
 def explain(tx: ExplainRequest) -> dict:
     """Risk band, risk score and the reasons behind them, strongest first."""
     return explainer.explain(to_explainable(tx))
+
+
+class AssistRequest(BaseModel):
+    tx: ExplainRequest
+    lang: Literal["az", "ru", "en"] = "az"
+
+
+@app.post("/assistant")
+def assist(q: AssistRequest) -> dict:
+    """Why the payment is suspicious and what to tell the client, in plain words. `source` says who wrote it."""
+    row = to_explainable(q.tx)
+    return assistant.advise(row, explainer.explain(row), q.lang)
+
+
+@app.get("/model.json", include_in_schema=False)
+def browser_model() -> FileResponse:
+    """The explainable model for src/api/static/model.js, which scores payments in the browser."""
+    return FileResponse(STATIC_DIR / "model.json")
+
+
+@app.get("/model.js", include_in_schema=False)
+def browser_engine() -> FileResponse:
+    return FileResponse(STATIC_DIR / "model.js", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")

@@ -42,7 +42,7 @@ def test_invalid_amount_is_rejected():
 
 
 def test_dashboard_numbers_are_consistent():
-    d = client.get("/dashboard-data").json()
+    d = client.get("/dashboard-data.json").json()
     stopped = [c["stopped_usd"] for c in d["curve"]]
     assert stopped == sorted(stopped) and stopped[-1] < d["fraud_usd"]                   # more checks stop more money
     assert all(c["stopped_usd"] > 5 * c["random_usd"] for c in d["curve"])
@@ -52,7 +52,7 @@ def test_dashboard_numbers_are_consistent():
 
 
 def test_the_queue_is_sorted_and_scored_live():
-    d = client.get("/dashboard-data").json()
+    d = client.get("/dashboard-data.json").json()
     priority = [p["result"]["review_priority"] for p in d["queue"]]
     assert priority == sorted(priority, reverse=True) and len(priority) == 10
     assert 0 < sum(p["is_fraud"] for p in d["queue"]) < 10

@@ -12,7 +12,7 @@ mkdir -p "$OUT/src/api" "$OUT/models"
 cp deploy/hf_space/README.md "$OUT/README.md"
 cp docker/Dockerfile "$OUT/Dockerfile"
 cp requirements-api.txt "$OUT/"
-cp src/__init__.py src/config.py src/preprocess.py src/explain.py src/explainable_config.py "$OUT/src/"
+cp src/__init__.py src/config.py src/preprocess.py src/explain.py src/assistant.py src/explainable_config.py "$OUT/src/"
 cp -r src/api/. "$OUT/src/api/"
 cp models/preprocessor.joblib models/lightgbm.txt models/api_config.json models/explainable.txt models/explainable.json "$OUT/models/"
 find "$OUT" -name "__pycache__" -prune -exec rm -rf {} +

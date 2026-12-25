@@ -12,9 +12,9 @@
 <style>
 /* Hallmark v2.0.0 (github.com/Nutlope/hallmark, MIT), scope: app screen, genre: modern-minimal, signature: one real day of payments sorted live by the model */
 /* Motion: one curve and three speeds (150/300/450 ms), after LottieFiles/motion-design-skill and kylezantos/design-motion-principles (MIT) */
-  @font-face { font-family:Onest; src:url(/fonts/onest-latin-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
-  @font-face { font-family:Onest; src:url(/fonts/onest-latin-ext-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0100-0130,U+0132-02BA,U+1E00-1E9F; }
-  @font-face { font-family:Onest; src:url(/fonts/onest-cyrillic-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
+  @font-face { font-family:Onest; src:url(fonts/onest-latin-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
+  @font-face { font-family:Onest; src:url(fonts/onest-latin-ext-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0100-0130,U+0132-02BA,U+1E00-1E9F; }
+  @font-face { font-family:Onest; src:url(fonts/onest-cyrillic-wght-normal.woff2) format("woff2"); font-weight:100 900; font-display:swap; unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116; }
   :root { --paper:#eef2f8; --sheet:#fff; --ink:#16233b; --soft:#55627a; --rule:#cfd8e6; --blue:#1f5fd0; --blue-soft:#dbe7fb; --red:#b82743; --red-soft:#fae3e8; --grey:#8592a8; --amber:#8a5a00; --amber-soft:#fcefcf; --green:#17703f; --green-soft:#dff2e6; --lead:#33415b; --stripe:#f3cdd5; --hover:#f5f8fd; --track:#e3e9f3; --track-ink:rgba(22,35,59,.13); --focus:#f2a600; --side:#13224a; --side-ink:#cfdaf2; --side-hover:rgba(255,255,255,.08); --side-on:#2c4fae; --side-soft:#9fb0d6; --field:#b9c5d8; --ease:cubic-bezier(.2,0,0,1); --font:Onest,system-ui,sans-serif; }
   * { box-sizing:border-box; } html,body { overflow-x:clip; }
   body { margin:0; min-height:100vh; display:grid; grid-template-columns:232px minmax(0,1fr); background:var(--paper); color:var(--ink); font:16px/1.45 var(--font); font-variant-numeric:tabular-nums; }
@@ -91,11 +91,13 @@
   .days { display:grid; grid-template-columns:repeat(31,minmax(20px,1fr)); gap:4px; min-width:740px; height:216px; } .days button { font:inherit; font-size:13px; color:var(--soft); display:flex; flex-direction:column; justify-content:flex-end; background:none; border:0; border-radius:4px; padding:0 0 4px; cursor:pointer; gap:4px; } .days button:hover { background:var(--hover); } .days button[aria-pressed=true] { background:var(--blue-soft); color:var(--ink); font-weight:700; } .days span { display:block; margin:0 2px; } .days .no { background:repeating-linear-gradient(135deg,var(--stripe) 0 4px,var(--red-soft) 4px 8px); border-radius:3px 3px 0 0; margin-bottom:-2px; } .days .yes { background:var(--blue); }
   .gz { position:relative; height:12px; margin:12px 0 20px; display:grid; grid-template-columns:11fr 66fr 23fr; gap:2px; } .gz span:nth-child(1) { background:var(--green); } .gz span:nth-child(2) { background:var(--focus); } .gz span:nth-child(3) { background:var(--red); } .gz span { border-radius:2px; } .gz i { position:absolute; inset:0; } .gz i::before { content:""; position:absolute; left:-2px; top:-5px; width:4px; height:22px; background:var(--ink); border-radius:2px; box-shadow:0 0 0 2px var(--sheet); }
   @media (max-width:560px) { .cnt { grid-template-columns:repeat(2,minmax(0,1fr)); } .cnt dd { font-size:22px; } #cv { height:300px; } .out .gz { grid-column:1/-1; margin:12px 0 4px; } .ctl input { flex-basis:100%; order:3; } .ctl label[for=tm] { display:none; } }
-  .out { transition:background-color .3s var(--ease); } .side nav button,.days button,.cmp button,.act { transition:background-color .15s var(--ease),transform .15s var(--ease); } .act:active,.cmp button:active { transform:scale(.97); } .lr i.up { transform-origin:left; } .lr i.dn { transform-origin:right; }
+  .out { transition:background-color .3s var(--ease); } .side nav button,.days button,.cmp button,.act { transition:background-color .15s var(--ease),transform .15s var(--ease); } .act:disabled { opacity:.6; cursor:default; } .act:active,.cmp button:active { transform:scale(.97); } .lr i.up { transform-origin:left; } .lr i.dn { transform-origin:right; }
   .wrap { margin-inline:auto; } .kpi.win { background:var(--blue-soft); } .kpi b { font-size:26px; } .start { margin:0 0 16px; }
-  .out.old { opacity:.35; } .fld input[aria-invalid=true] { border-color:var(--red); outline-color:var(--red); } .which.bad { color:var(--red); font-weight:600; }
+  .out { overflow:clip; } .out.old { opacity:.35; } .fld input[aria-invalid=true] { border-color:var(--red); outline-color:var(--red); } .which.bad { color:var(--red); font-weight:600; }
   .tour { position:fixed; right:28px; bottom:28px; width:min(440px,calc(100vw - 24px)); background:var(--ink); color:var(--sheet); border-radius:14px; padding:20px 24px; box-shadow:0 12px 40px var(--track-ink); z-index:9; } .tour p { margin:0; font-size:17px; line-height:1.45; } .tour .dots { display:flex; gap:8px; margin:0 0 12px; } .tour .dots i { width:28px; height:4px; border-radius:2px; background:var(--lead); } .tour .dots i.on { background:var(--sheet); } .tour div { display:flex; gap:12px; margin-top:16px; } .tour .act { margin:0; min-height:44px; } .tour .act.p { background:var(--sheet); color:var(--ink); border-color:var(--sheet); } .tour .act.p:hover { background:var(--blue-soft); color:var(--ink); border-color:var(--blue-soft); } .tour .act:not(.p):hover { background:var(--lead); color:var(--sheet); } .tour .act:not(.p) { background:none; color:var(--sheet); border-color:var(--side-soft); }
   @media (max-width:560px) { .kpi b { font-size:21px; } .tour { right:12px; bottom:12px; } .tour p { font-size:16px; } }
+  .ai { margin-top:20px; padding-top:20px; border-top:1px solid var(--rule); } .ai h3 { margin:0 0 12px; font-size:18px; } .ai .act { margin:0; } .ai.wide { margin-top:0; padding-top:20px; border:0; } .ai.wide .say { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 32px; } .ai .say h4+p,.ai .say q { font-size:16px; } .ai .say { font-size:16px; max-width:none; background:var(--blue-soft); border-radius:10px; padding:16px 20px; margin:0; } .ai .say h4 { margin:16px 0 4px; font-size:15px; } .ai .say h4:first-child { margin-top:0; } .ai:not(.wide) .say>div+div { margin-top:16px; } .ai .say p { margin:0 0 4px; line-height:1.45; } .ai .say q { display:block; margin:0 0 8px; quotes:none; } .ai .say q::before { content:none; } .ai small { display:block; margin-top:12px; color:var(--soft); font-size:14px; }
+  @media (max-width:880px) { .ai.wide .say { grid-template-columns:minmax(0,1fr); gap:16px; } }
 </style>
 </head>
 <body>
@@ -117,6 +119,7 @@
   <div class="view" data-view="check" hidden>
     <div class="g2"><section class="card" id="check"><h2 data-t="f_c"></h2><div class="chk" style="margin-top:12px"><div id="form"></div><div class="out low" id="out" aria-live="polite"></div></div><p class="which" id="which"></p></section>
       <section class="card"><h2 data-t="w_h"></h2><p class="p" data-t="w_p"></p><ul class="why" id="why"></ul><p class="note" id="wnote"></p></section></div>
+    <section class="card ai wide" id="ai"></section>
     <div class="g2"><section class="card"><h2 data-t="tb_h"></h2><p class="p" data-t="tb_p"></p><div class="scroll"><table class="tbl" id="tbl"></table></div></section>
       <section class="card"><h2 data-t="c_h"></h2><p class="p" data-t="c_p"></p><div class="two" id="cmp"></div></section></div>
   </div>
@@ -137,6 +140,7 @@ const k$ = n => num(Math.round(n/1000)*1000)+" USD", pc = p => Math.round(p*100)
 const ru = (n,a,b,c) => { const d=n%10,h=n%100; return num(n)+" "+(d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c); };
 const T = {
 az:{
+  as:{"h": "AI analitik köməkçisi", "b": "İzah et və zəng mətnini yaz", "w": "Yazıram…", "slow": "Server oyanır, bir dəqiqəyə qədər çəkə bilər…", "why": "Niyə şübhəlidir?", "call": "Müştəriyə nə deyək?", "yes": "Müştəri təsdiq etsə", "no": "Müştəri etməyibsə", "ai": "Mətni AI yazıb, faktları və qərarı model verib. Yoxlamadan istifadə etməyin.", "tp": "AI indi əlçatan deyil. Bu, modelin faktlarından yığılmış hazır mətndir.", "er": "Köməkçi cavab vermədi. Bir az sonra yenidən yoxla."},
   tour:"1 dəqiqədə göstər", nxt:"Növbəti", fin:"Özüm baxım", cls:"Bağla", slow:"Server oyanır, bir az gözlə. Özü yenidən yoxlayacaq.", src:"Data: 590 540 real ödəniş (IEEE-CIS)", rng:(a,b,m)=>`${num(a)} ilə ${num(b)} arasında rəqəm yaz.${m?" Datada bundan böyük ödəniş yoxdur.":""}`,
   steps:["Bu, real bir gündür. Hər nöqtə bir ödənişdir. Model hər birinə baxıb qərar verir: burax, təsdiq istə və ya saxla.","Adi ödəniş: 41 USD, həmişəki kimi. Risk 5, bank onu buraxır.","İndi oğru ödəyir: məbləğ 10 dəfə böyükdür, karta 20-yə yaxın ünvan bağlıdır. Risk 99. Bank ödənişi saxlayır və səbəbləri görür.","İndi sən analitiksən. 10 real ödənişi saxla və ya burax, düzgün cavabı dərhal görəcəksən.","Nəticə: 1% ödənişi yoxlamaqla bank 477 000 USD-dən 238 000-ni xilas edə bilərdi. Ən böyük ödənişləri yoxlasaydı, cəmi 76 000."],
   f_c:"Ödənişin məlumatları", over_t:(n)=>`Gün bitdi. Sistem ${n} fraud ödənişi işarələmədi: heç bir model hamısını tapmır.`,
@@ -166,6 +170,7 @@ az:{
   R:{amount:"Məbləğ",speed:"Ödəniş sürəti",testing:"Təkrarlanan ödənişlər",history:"Müştərinin tarixçəsi",time:"Vaxt",device:"Cihaz və şəbəkə",email:"Email",address:"Ünvan",card:"Kart növü",product:"Məhsul növü",linked:"Karta bağlı ünvan və əlaqələr (çox güman)",card_past:"Kartla əvvəlki ödənişlər (çox güman)"},
   D:{first:"İlk ödəniş, müqayisə üçün tarixçə yoxdur",amt:(k,m)=>k>=2?`Adi ödənişindən ${x(k)} dəfə böyük (adi: ${m})`:`Müştərinin orta ödənişi: ${m}`,speed:(h,d)=>d?`Son 1 saatda ${h}, 24 saatda ${d} ödəniş`:"24 saatda başqa ödəniş yoxdur",same:n=>`Eyni məbləğ 24 saatda ${n} dəfə`,small:n=>`Oxşar kartlarla ${n} kiçik ödəniş`,norep:"Şübhəli təkrar yoxdur",newc:"Yeni müştəri",old:(n,d)=>`${n} əvvəlki ödəniş, kart ${d} gündür işlədilir`,proxy:"IP ünvanı gizlidir",newdev:"Yeni cihaz",mob:"Telefon",desk:"Kompüter",nodev:"Cihaz məlumatı yoxdur",rmail:e=>`Alıcının emaili: ${e}`,nomail:"Alıcının emaili yazılmayıb",noaddr:"Ödəniş ünvanı yazılmayıb",fails:n=>`${n} uyğunsuzluq`,addrok:"Ünvan yazılıb",card:p=>`Oxşar kartlarda fraud: ${p}, orta: ${pc1(D.base_rate)}`,prod:p=>`Bu məhsulda fraud: ${p}, orta: ${pc1(D.base_rate)}`,linked:n=>n<3?"Az ünvan və əlaqə, bu adi haldır":`Təxminən ${n} fərqli ünvan, email və ya telefon, adətən 1 – 2`,past:n=>n?`Təxminən ${n} əvvəlki ödəniş`:"Ödəniş sistemi əvvəlki ödəniş görmür"} },
 ru:{
+  as:{"h": "ИИ-помощник аналитика", "b": "Объясни и подскажи, что сказать", "w": "Пишу…", "slow": "Сервер просыпается, это может занять до минуты…", "why": "Почему подозрительно?", "call": "Что сказать клиенту?", "yes": "Если клиент подтвердил", "no": "Если это не клиент", "ai": "Текст написал ИИ, факты и решение дала модель. Проверьте перед звонком.", "tp": "ИИ сейчас недоступен. Это готовый текст, собранный из фактов модели.", "er": "Помощник не ответил. Попробуй ещё раз чуть позже."},
   tour:"Показать за 1 минуту", nxt:"Дальше", fin:"Посмотрю сам", cls:"Закрыть", slow:"Сервер просыпается, подожди немного. Проверю ещё раз сам.", src:"Данные: 590 540 реальных платежей (IEEE-CIS)", rng:(a,b,m)=>`Введи число от ${num(a)} до ${num(b)}.${m?" Платежей больше в данных нет.":""}`,
   steps:["Это один настоящий день. Каждая точка это платёж. Модель смотрит на каждый и решает: отпустить, попросить подтвердить или задержать.","Обычный платёж: 41 USD, как всегда. Риск 5, банк его отпускает.","А теперь платит вор: сумма в 10 раз больше, с картой связано около 20 адресов. Риск 99. Банк задерживает платёж и видит причины.","Теперь аналитик ты. Задержи или отпусти 10 настоящих платежей и сразу увидишь правильный ответ.","Итог: проверив 1% платежей, банк мог спасти 238 000 USD из 477 000. Если проверять просто самые крупные, вышло бы 76 000."],
   f_c:"Данные платежа", over_t:(n)=>`День закончился. ${ru(n,"мошеннический платёж","мошеннических платежа","мошеннических платежей")} система не отметила: ни одна модель не находит всё.`,
@@ -195,6 +200,7 @@ ru:{
   R:{amount:"Сумма",speed:"Скорость платежей",testing:"Повторы",history:"История клиента",time:"Время",device:"Устройство и сеть",email:"Email",address:"Адрес",card:"Тип карты",product:"Тип товара",linked:"Адреса и контакты карты (скорее всего)",card_past:"Прошлые платежи картой (скорее всего)"},
   D:{first:"Первый платёж, сравнить не с чем",amt:(k,m)=>k>=2?`Больше обычной в ${k>=10?ru(Math.round(k),"раз","раза","раз"):x(k)+" раза"} (обычно ${m})`:`Средний платёж клиента: ${m}`,speed:(h,d)=>d?`За час: ${h}, за 24 часа: ${d}`:"Других платежей за 24 часа нет",same:n=>`Та же сумма за 24 часа: ${n} раз`,small:n=>`Мелких платежей с похожих карт: ${n}`,norep:"Подозрительных повторов нет",newc:"Новый клиент",old:(n,d)=>`Прошлых платежей: ${n}, карте ${ru(d,"день","дня","дней")}`,proxy:"IP-адрес скрыт",newdev:"Новое устройство",mob:"Телефон",desk:"Компьютер",nodev:"Нет данных об устройстве",rmail:e=>`Email получателя: ${e}`,nomail:"Email получателя не указан",noaddr:"Адрес не указан",fails:n=>`Несовпадений: ${n}`,addrok:"Адрес указан",card:p=>`Мошенничество с похожими картами: ${p}, в среднем ${pc1(D.base_rate)}`,prod:p=>`Мошенничество с этим товаром: ${p}, в среднем ${pc1(D.base_rate)}`,linked:n=>n<3?"Мало адресов и контактов, это обычно":`Около ${n} разных адресов, email или телефонов, обычно 1 – 2`,past:n=>n?`Прошлых платежей: около ${n}`:"Платёжная система не видит прошлых платежей"} },
 en:{
+  as:{"h": "AI assistant for the analyst", "b": "Explain it and draft the call", "w": "Writing…", "slow": "The server is waking up, this can take up to a minute…", "why": "Why is it suspicious?", "call": "What do we tell the client?", "yes": "If the client confirms", "no": "If it was not the client", "ai": "Written by AI from the facts and the decision of the model. Check it before calling.", "tp": "The AI is not available now. This is a ready text built from the facts of the model.", "er": "The assistant did not answer. Please try again a little later."},
   tour:"Show me in 1 minute", nxt:"Next", fin:"Explore it myself", cls:"Close", slow:"The server is waking up, please wait. It will try again by itself.", src:"Data: 590,540 real payments (IEEE-CIS)", rng:(a,b,m)=>`Enter a number from ${num(a)} to ${num(b)}.${m?" The data has no larger payment.":""}`,
   steps:["This is one real day. Every dot is a payment. The model looks at each one and decides: release it, ask to confirm it or hold it.","An ordinary payment: 41 USD, as always. Risk 5, the bank releases it.","Now a thief is paying: the amount is 10 times larger and about 20 addresses are linked to the card. Risk 99. The bank holds the payment and sees the reasons.","Now you are the analyst. Hold or release 10 real payments and see the right answer at once.","The result: by checking 1% of payments the bank could have saved 238,000 of 477,000 USD. Checking just the largest ones would have saved 76,000."],
   f_c:"Payment details", over_t:(n)=>`The day is over. The system did not mark ${n} fraud payments: no model finds them all.`,
@@ -270,7 +276,8 @@ function drawQueue() {
     <div class="key"><h3 style="margin:0;color:var(--ink)">${t.why}</h3><span><i style="font-style:normal">${t.dn}</i><i style="font-style:normal">${t.up}</i></span></div>
     <ul class="why">${rs.map(z => `<li><div><b>${t.R[z.group]}</b><small>${detail(z.group,p.tx)}</small></div><div class="lr" role="img" aria-label="${z.contribution>0?t.up:t.dn}"><i class="${z.contribution>0?"up":"dn"}" style="width:${100*Math.abs(z.contribution)/m}%"></i></div></li>`).join("")}</ul>
     ${rs.some(z => z.group==="linked"||z.group==="card_past")?`<p class="note">${t.hyp}</p>`:""}
-    ${a ? `<div class="res ${(a==="h")===!!p.is_fraud?"low":"high"}" role="status"><p>${t.r[a+(p.is_fraud?"f":"h")]}</p><button type="button" class="act" id="${left?"next":"again"}">${left?t.next:t.again}</button></div>` : `<div class="acts"><button type="button" class="act p" data-a="h">${t.hold}</button><button type="button" class="act" data-a="r">${t.rel}</button></div>`}`;
+    ${a ? `<div class="res ${(a==="h")===!!p.is_fraud?"low":"high"}" role="status"><p>${t.r[a+(p.is_fraud?"f":"h")]}</p><button type="button" class="act" id="${left?"next":"again"}">${left?t.next:t.again}</button></div>` : `<div class="acts"><button type="button" class="act p" data-a="h">${t.hold}</button><button type="button" class="act" data-a="r">${t.rel}</button></div>`}<div class="ai" id="ai2"></div>`;
+  drawAI("ai2",p.tx);
 }
 function drawSigns() {
   const t = T[L], b = D.evidence[sign], max = Math.max(...b.map(z => z.fraud_rate),.06)*1.18;
@@ -294,7 +301,11 @@ function body(f, from, keys) {
   if (has("card")) b.card_risk = f.card; if (has("addr")) b.address_missing = f.addr; if (has("ip")) b.ip_hidden = f.ip;
   return b;
 }
-const ask = async b => { const q = await fetch("/explain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); if (!q.ok) throw 0; return q.json(); };
+// The model runs right here in the browser, so the demo answers at once; the server is the backup
+let local = null; const API = location.hostname.endsWith("github.io") ? "https://fraud-risk-demo.onrender.com" : "";
+const loadModel = () => local ||= Promise.all([import("./model.js"),fetch("model.json").then(q => { if (!q.ok) throw 0; return q.json(); })]).then(([m,j]) => m.engine(j)).catch(() => { local = null; return null; });
+const ask = async b => { const run = await loadModel(); return run ? run(b) : askServer(b); };
+const askServer = async b => { const q = await fetch(API+"/explain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); if (!q.ok) throw 0; return q.json(); };
 const topReasons = r => { const a = r.reasons.filter(z => Math.abs(z.contribution)>.1).sort((a,b) => Math.abs(b.contribution)-Math.abs(a.contribution)).slice(0,5).sort((a,b) => b.contribution-a.contribution); return [a,Math.max(...a.map(z => Math.abs(z.contribution)),1)]; };
 const bar = (z,m) => `<div class="lr" role="img" aria-label="${z.contribution>0?T[L].up:T[L].dn}"><i class="${z.contribution>0?"up":"dn"}" style="width:${100*Math.abs(z.contribution)/m}%"></i></div>`;
 function drawForm() {
@@ -308,7 +319,7 @@ async function drawCheck() {
   document.querySelectorAll("#tbl tbody tr").forEach((r,i) => r.classList.toggle("on",i===row && !touched.size));
   try { const r = await ask(b); if (mine!==turn) return; const [a,m] = topReasons(r);
     $("out").className = "out "+r.band; $("out").innerHTML = `<small>${t.score}</small><div><span class="n" aria-hidden="true"></span> <span class="of">${t.of}</span></div><div class="lv">${t.band[r.band]}</div><div class="gz" role="img" aria-label="${t.safeu}: ${score(r)}"><span></span><span></span><span></span><i></i></div><div class="do"><small>${t.todo}</small><b>${t.act[r.band][0]}</b>${t.act[r.band][1]}</div>`;
-    moveRisk(score(r)); $("why").innerHTML = a.map(z => `<li><div><b>${t.R[z.group]}</b><small>${detail(z.group,b)}</small></div>${bar(z,m)}</li>`).join(""); moveReasons(a,m); $("wnote").textContent = a.some(z => z.group==="linked"||z.group==="card_past") ? t.hyp : "";
+    moveRisk(score(r)); $("why").innerHTML = a.map(z => `<li><div><b>${t.R[z.group]}</b><small>${detail(z.group,b)}</small></div>${bar(z,m)}</li>`).join(""); moveReasons(a,m); drawAI("ai",b); $("wnote").textContent = a.some(z => z.group==="linked"||z.group==="card_past") ? t.hyp : "";
   } catch { if (mine===turn) { $("out").classList.add("old"); $("which").classList.add("bad"); $("which").textContent = t.slow; setTimeout(() => { if (mine===turn) drawCheck(); },4000); } }
 }
 function drawOver() {
@@ -361,6 +372,19 @@ function sayDay() {
 $("play").addEventListener("click",() => { if (D) toggle(); }); $("tm").addEventListener("input",e => { now = +e.target.value; pick = null; $("play").textContent = T[L][run?"pause":"play"]; if (D) paint(); }); addEventListener("resize",() => { if (D && view==="over") paint(); });
 $("cv").addEventListener("click",e => { const b = $("cv").getBoundingClientRect(), X = e.clientX-b.left, Y = e.clientY-b.top; let best = 26, p = null; for (const [a,c,q] of hit) { const z = Math.hypot(a-X,c-Y); if (z<best) { best = z; p = q; } }
   if (!p) return; pick = p; run = false; drawLive(); $("dinfo").textContent = T[L].dot(usd(p.a),clock(p.t),T[L].lanes[p.b],p.f); rise($("dinfo"),150); });
+// The assistant: the model decides, the server words it with an LLM and checks the text
+let advice = {};
+function drawAI(id, tx) {
+  const t = T[L].as, a = advice[id], k = L+JSON.stringify(tx), on = a && a.k===k, box = $(id); if (!box) return; box.tx = tx; const e = x => String(x).replace(/[&<>]/g,c => `&#${c.charCodeAt(0)};`);
+  box.innerHTML = `<h3>${t.h}</h3>`+(on && a.r ? `<div class="say"><div><h4>${t.why}</h4><p>${e(a.r.why)}</p></div><div><h4>${t.call}</h4>${[...a.r.call,a.r.safety].filter(Boolean).map(x => `<q>${e(x)}</q>`).join("")}</div>${a.r.yes ? `<div><h4>${t.yes}</h4><p>${e(a.r.yes)}</p><h4>${t.no}</h4><p>${e(a.r.no)}</p></div>` : ""}</div><small>${a.r.source==="ai" ? t.ai : a.r.yes ? t.tp : ""}</small>`
+    : `<button type="button" class="act p" data-ai="${id}" ${on && a.wait ? "disabled" : ""}>${on && a.wait ? t.w : t.b}</button><small role="status">${on ? a.note||"" : ""}</small>`);
+}
+async function askAI(id) {
+  const tx = $(id).tx, k = L+JSON.stringify(tx), lang = L, a = advice[id] = {k,wait:true}; drawAI(id,tx);
+  const slow = setTimeout(() => { a.note = T[L].as.slow; if (advice[id]===a) drawAI(id,$(id).tx); },6000);
+  try { const q = await fetch(API+"/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tx,lang}),signal:AbortSignal.timeout(90000)}); if (!q.ok) throw 0; a.r = await q.json(); } catch { a.note = T[L].as.er; }
+  clearTimeout(slow); a.wait = false; if (a.r) a.note = ""; if (advice[id]===a && $(id)) { drawAI(id,$(id).tx); if (a.r) rise($(id).querySelector(".say"),300); }
+}
 // Motion helpers. Nothing moves when the visitor asked the system for less motion
 const calm = matchMedia("(prefers-reduced-motion:reduce)"), go = (e,k,ms,delay=0) => { if (e && !calm.matches) e.animate(k,{duration:ms,delay,easing:"cubic-bezier(.2,0,0,1)",fill:"backwards"}); };
 const rise = (e,ms=300,delay=0) => go(e,[{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],ms,delay);
@@ -394,7 +418,7 @@ function draw() {
   const t = T[L]; document.documentElement.lang = L; const hd = {over:[t.o_h,t.o_p],check:[t.f_h,t.f_p],queue:[t.q_h,D?t.q_p(D.day):""],signs:[t.s_h,t.s_p],money:[t.m_h,t.m_p]}[view]; document.title = "Fraud Detection: "+hd[0]; $("h1").textContent = hd[0]; $("hp").textContent = hd[1];
   document.querySelectorAll("[data-nav]").forEach(e => e.textContent = t.nav[e.dataset.nav]); document.querySelectorAll("[data-v]").forEach(b => b.dataset.v===view ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current")); document.querySelectorAll("[data-view]").forEach(e => e.hidden = e.dataset.view!==view);
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t[e.dataset.t]); document.querySelectorAll("[data-l]").forEach(b => b.setAttribute("aria-pressed",b.dataset.l===L));
-  $("foot").innerHTML = ["https://github.com/emiliaismailova3/fraud-detection-pipeline","/docs"].map((u,i) => `<a href="${u}">${t.foot[i]}</a>`).join("")+`<a href="https://www.linkedin.com/in/emiliya-ismailova">Emiliia Ismailova, LinkedIn</a><span>${t.src}</span>`;
+  $("foot").innerHTML = ["https://github.com/emiliaismailova3/fraud-detection-pipeline",API+"/docs"].map((u,i) => `<a href="${u}">${t.foot[i]}</a>`).join("")+`<a href="https://www.linkedin.com/in/emiliya-ismailova">Emiliia Ismailova, LinkedIn</a><span>${t.src}</span>`;
   if (!D) return;
   $("lim").innerHTML = t.lim(D).map(s => `<li>${s}</li>`).join("");
   $("tab").innerHTML = `<table><tr>${t.th.map(h => `<th>${h}</th>`).join("")}</tr>${D.curve.map(c => `<tr><td>${c.share*100}%</td><td>${num(c.reviews)}</td><td>${num(c.stopped_usd)} USD</td><td>${num(c.random_usd)} USD</td><td>${num(c.fraud_found)}</td></tr>`).join("")}</table>`;
@@ -411,6 +435,7 @@ document.addEventListener("click",e => { const b = e.target.closest("button"); i
   if (s.l) { L = s.l; history.replaceState(null,"",`?lang=${L}#${view}`); draw(); } if (s.v && s.v!==view) { openView(s.v); } if (!D) return;
   if (s.c) { form = {...(s.c==="safe"?SAFE:BAD)}; base = null; row = -1; touched = new Set(Object.keys(form)); drawForm(); drawCheck(); topOf(); }
   if (s.i) { sel = +s.i; drawQueue(); phone ? show() : document.querySelector(`[data-i="${sel}"]`).focus(); }
+  if (s.ai) askAI(s.ai);
   if (s.a) { done[sel] = s.a; drawQueue(); rise(document.querySelector("#pay .res")); ($("next")||$("again")).focus({preventScroll:true}); }
   if (b.id==="next") { const n = D.queue.length; for (let j=1;j<=n;j++) if (!done[(sel+j)%n]) { sel = (sel+j)%n; break; } drawQueue(); show(); document.querySelector('[data-a="h"]').focus({preventScroll:true}); }
   if (b.id==="again") { done = {}; sel = 0; drawQueue(); show(); }
@@ -420,8 +445,8 @@ document.addEventListener("click",e => { const tr = e.target.closest("tr[data-r]
   form = {amt:x.amt,mean:x.uid_prev_mean_amt===null?null:Math.round(x.uid_prev_mean_amt*100)/100,hour:x.uid_tx_last_1h||0,link:link(x),past:x.c13,card:x.card_risk,addr:x.address_missing?1:0,ip:x.ip_hidden?1:0}; drawForm(); drawCheck(); topOf(); });
 if (T.az.nav[location.hash.slice(1)]) view = location.hash.slice(1);
 draw();
-const load = (left=8) => fetch("/dashboard-data").then(r => { if (!r.ok) throw 0; return r.json(); }).then(async d => { D = d; $("err").hidden = true; setLive(); draw(); if (!matchMedia("(prefers-reduced-motion:reduce)").matches && view==="over") toggle(); const all = new Set(Object.keys(SAFE)); [cmp.safe,cmp.bad] = await Promise.all([SAFE,BAD].map(f => ask(body(f,null,all)))); drawOver(); }).catch(() => { if (D) return; $("err").hidden = false; $("err").textContent = left ? T[L].slow : T[L].err; if (left) setTimeout(() => load(left-1),4000); });
-load();
+const load = (left=8) => fetch("dashboard-data.json").then(r => { if (!r.ok) throw 0; return r.json(); }).then(async d => { D = d; $("err").hidden = true; setLive(); draw(); if (!matchMedia("(prefers-reduced-motion:reduce)").matches && view==="over") toggle(); const all = new Set(Object.keys(SAFE)); [cmp.safe,cmp.bad] = await Promise.all([SAFE,BAD].map(f => ask(body(f,null,all)))); drawOver(); }).catch(() => { if (D) return; $("err").hidden = false; $("err").textContent = left ? T[L].slow : T[L].err; if (left) setTimeout(() => load(left-1),4000); });
+load(); if (API) fetch(API+"/health").catch(() => {});   // a real visitor is here: let the assistant's server start while they look around
 </script>
 </body>
 </html>
