@@ -6,11 +6,11 @@ suspicious and says what to do: release, ask for confirmation, or hold and call 
 
 **▶ Live demo: [emiliaismailova3.github.io/fraud-detection-pipeline](https://emiliaismailova3.github.io/fraud-detection-pipeline/)** (Azerbaijani / Russian / English; opens at once, the model runs in your browser)
 
-<p align="center"><img src="reports/figures/demo_page.png" width="860" alt="Demo: one real day of payments sorted live by the model, and stolen money by day"></p>
+<p align="center"><img src="reports/figures/demo_page.png" width="860" alt="Demo: add a thief's traces to a payment and watch the risk and the reasons change"></p>
 
-The demo replays one real day: 2,845 payments pass the model, which releases them, asks for confirmation or holds them, and at the end it says how many frauds it missed.
+Start with an ordinary payment of 41 USD (risk 5) and add a thief's traces: 10 times the amount, 5 payments in an hour, 20 addresses linked to the card. The risk climbs to 99, and the page shows the reasons and what the bank should do.
 With the same 893 checks a month, checking simply the largest payments would have saved $76k, the model $238k: three times more.
-You can also change any value of a payment and watch the risk and the reasons move, decide on 10 real payments like a fraud analyst, see which signs give a thief away, and move a slider to see how much money more checks save.
+You can also decide on 10 real payments like a fraud analyst, see which signs give a thief away, move a slider to see how much money more checks save, and replay one real day of 2,845 payments.
 
 **The model runs in the browser.** [`model.js`](src/api/static/model.js) is a 50-line LightGBM + TreeSHAP engine; [a test](tests/test_browser_model.py) checks that scores and reasons match Python. So the demo can be a static page that answers at once and never sleeps ([`scripts/build_site.py`](scripts/build_site.py)).
 

@@ -7,7 +7,7 @@
    first ten payments is the median of all full days (first such day).
 
 3. live: the same day as a stream: time, band, label and a rounded amount of every payment the
-   model marked, and only hourly counts for the rest. days: totals of each day of the month.
+   model marked, and only hourly counts for the rest.
 
 Run after `python -m src.explainable`:  python -m scripts.build_dashboard_data
 """
@@ -58,12 +58,7 @@ def main() -> None:
     b, minute = band(today), (today.transaction_dt % 86400 // 60).to_numpy()
     live = {"released_per_hour": np.bincount(minute[b == 0] // 60, minlength=24).tolist(),
             "marked": [[int(m), int(k), int(f), int(round(a))] for m, k, f, a in zip(minute, b, today.is_fraud, today.amt) if k]}
-    month = []
-    for number, (d, g) in enumerate(test.groupby("day"), 1):
-        fraud, noticed = (g.is_fraud == 1).to_numpy(), band(g) > 0
-        month.append({"day": number, "payments": len(g), "fraud_cases": int(fraud.sum()), "fraud_usd": round(float(g.amt[fraud].sum())),
-                      "noticed_usd": round(float(g.amt[fraud & noticed].sum())), "live": bool(d == day)})
-    out = {"largest_usd": largest, "live": live, "days": month, "payments": len(test), "fraud_cases": int(test.is_fraud.sum()), "fraud_usd": round(float(test.amt[test.is_fraud == 1].sum())), "curve": curve,
+    out = {"largest_usd": largest, "live": live, "payments": len(test), "fraud_cases": int(test.is_fraud.sum()), "fraud_usd": round(float(test.amt[test.is_fraud == 1].sum())), "curve": curve,
            "day": {"payments": len(today), "fraud_cases": int(today.is_fraud.sum()), "fraud_usd": round(float(today.amt[today.is_fraud == 1].sum()))}, "queue": queue}
     (ROOT / "src" / "api" / "static" / "dashboard.json").write_text(json.dumps(out, separators=(",", ":")))
     print(out["day"], [(q["tx"]["amt"], q["is_fraud"]) for q in queue])
