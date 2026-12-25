@@ -17,21 +17,34 @@ PER_MINUTE, PER_DAY, CACHE = 10, 400, 500
 LANGS = {"az": "Azerbaijani", "ru": "Russian", "en": "English"}
 
 SYSTEM = """You help a bank's fraud analyst. A machine-learning model has already decided about one card payment.
-Write in simple, spoken {language}, short sentences, polite form of address. Return JSON with:
-- why: 2-3 sentences for the analyst: why this payment looks suspicious. Start with the strongest fact.
-- call: 2-3 sentences the analyst says to the client on the phone, one idea each: who is calling, which payment, one question whether the client made it.
-- yes: one sentence, what the analyst does if the client confirms the payment.
-- no: one sentence, what the analyst does if the client did not make it (cancel it, block the card, issue a new one).
-Rules: use only the facts given and no other numbers. Say "probably" about facts marked as a guess. The model gives a risk score, not proof: never say the client or anyone is guilty.
-Never tell the client the reasons or the risk score. Do not mention passwords, PIN, CVV or codes at all. No markdown."""
+Write in simple, spoken {language}, the way bank employees really talk. Return JSON with:
+- why: 2-3 short sentences for the analyst: why this payment looks suspicious. Start with the strongest reason. Join the reasons, do not explain what they might mean.
+- call: exactly 2 sentences for the client on the phone, after the greeting: which payment it is, then one question whether the client is making it. Polite form of address.
+Rules:
+- Use only the reasons and numbers given. Add no other fact, no comparison with the usual amount unless a reason says it.
+- Some reasons are guesses and carry a word such as {guess}. Keep that word.
+- The model gives a risk score, not proof: never say that somebody is guilty.
+- No greeting, no names, no job titles, no placeholders in brackets, no markdown.
+- Never tell the client the reasons or the risk score. Do not mention passwords, PIN, CVV or codes."""
 
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["why", "call", "yes", "no"],
-          "properties": {"why": {"type": "string"}, "call": {"type": "array", "items": {"type": "string"}},
-                         "yes": {"type": "string"}, "no": {"type": "string"}}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["why", "call"],
+          "properties": {"why": {"type": "string"}, "call": {"type": "array", "items": {"type": "string"}}}}
+
+# How each language marks a guess (the meaning of Vesta's hidden counters), and one worked example
+GUESS = {"az": ("çox güman", r"çox güman|ehtimal|yəqin"), "ru": ("скорее всего", r"скорее всего|вероятно|видимо"), "en": ("probably", r"probabl|likely")}
+USUAL = r"\badi\b|adət|həmişəki|обычн|usual|normal|average|orta "
+EXAMPLE = {
+    "az": (["məbləğ müştərinin adi ödənişindən 8 dəfə böyükdür", "karta, çox güman, təxminən 12 fərqli ünvan və əlaqə bağlıdır", "IP ünvanı gizlidir"],
+           {"why": "Məbləğ müştərinin adi ödənişindən 8 dəfə böyükdür. Karta, çox güman, 12-yə yaxın fərqli ünvan və əlaqə bağlıdır. Üstəlik, IP ünvanı da gizlidir.", "call": ["Kartınızla indi 950 USD ödəniş edilir.", "Bu ödənişi siz edirsiniz?"]}),
+    "ru": (["сумма больше обычной для клиента в 8 раз", "с картой, скорее всего, связано около 12 разных адресов и контактов", "IP-адрес скрыт"],
+           {"why": "Сумма в 8 раз больше, чем клиент платит обычно. С картой, скорее всего, связано около 12 разных адресов и контактов. К тому же IP-адрес скрыт.", "call": ["С вашей карты сейчас проходит платёж на 950 USD.", "Это вы его делаете?"]}),
+    "en": (["the amount is 8 times the client's usual payment", "the card probably has about 12 different addresses and contacts", "the IP address is hidden"],
+           {"why": "The amount is 8 times what this client usually pays. The card probably has about 12 different addresses and contacts. The IP address is hidden as well.", "call": ["A payment of 950 USD is being made with your card right now.", "Are you making this payment?"]}),
+}
 
 T = {
     "az": {
-        "amount_big": "məbləğ müştərinin adi ödənişindən {ratio} dəfə böyükdür", "amount_first": "müqayisə üçün əvvəlki ödəniş yoxdur", "amount": "məbləğ {amt} USD-dir",
+        "amount_big": "məbləğ müştərinin adi ödənişindən {ratio} dəfə böyükdür", "amount_first": "müqayisə üçün əvvəlki ödəniş yoxdur", "amount": "{amt} USD məbləğ bu ödəniş üçün riski artırır",
         "speed": "son 1 saatda {hour} ödəniş olub", "speed_day": "son 24 saatda {day} ödəniş olub", "testing": "oxşar ödənişlər təkrarlanır", "history_new": "müştəri yenidir", "history": "kart cəmi {days} gündür işlədilir",
         "time": "ödəniş müştəri üçün qeyri-adi saatdadır", "device_ip": "IP ünvanı gizlidir", "device": "cihaz məlumatı riski artırır", "email": "email məlumatı riski artırır",
         "address_missing": "ödəniş ünvanı yazılmayıb", "address": "ünvan məlumatı riski artırır", "card": "oxşar kartlarda fraud {card}%-dir", "product": "bu məhsul növündə fraud daha çoxdur",
@@ -41,7 +54,7 @@ T = {
         "yes": "Ödənişi buraxın və müştəriyə təşəkkür edin.", "no": "Ödənişi ləğv edin, kartı bloklayın və yeni kart sifariş edin.",
         "safety": "Heç kimə PIN, CVV və SMS kodu deməyin. Bank bunları heç vaxt soruşmur."},
     "ru": {
-        "amount_big": "сумма больше обычной для клиента в {ratio} раз", "amount_first": "прошлых платежей для сравнения нет", "amount": "сумма {amt} USD",
+        "amount_big": "сумма больше обычной для клиента в {ratio} раз", "amount_first": "прошлых платежей для сравнения нет", "amount": "сумма {amt} USD повышает риск",
         "speed": "платежей за последний час: {hour}", "speed_day": "платежей за последние 24 часа: {day}", "testing": "похожие платежи повторяются", "history_new": "клиент новый", "history": "картой начали пользоваться недавно (дней: {days})",
         "time": "необычное для клиента время", "device_ip": "IP-адрес скрыт", "device": "данные об устройстве повышают риск", "email": "данные об email повышают риск",
         "address_missing": "адрес платежа не указан", "address": "данные об адресе повышают риск", "card": "мошенничество с похожими картами: {card}%", "product": "с этим типом товара мошенничество бывает чаще",
@@ -51,7 +64,7 @@ T = {
         "yes": "Отпустите платёж и поблагодарите клиента.", "no": "Отмените платёж, заблокируйте карту и закажите новую.",
         "safety": "Никому не говорите PIN, CVV и код из SMS. Банк их никогда не спрашивает."},
     "en": {
-        "amount_big": "the amount is {ratio} times the client's usual payment", "amount_first": "there is no earlier payment to compare with", "amount": "the amount is {amt} USD",
+        "amount_big": "the amount is {ratio} times the client's usual payment", "amount_first": "there is no earlier payment to compare with", "amount": "the amount of {amt} USD raises the risk",
         "speed": "payments in the last hour: {hour}", "speed_day": "payments in the last 24 hours: {day}", "testing": "similar payments repeat", "history_new": "the client is new", "history": "the card is in use for a short time (days: {days})",
         "time": "the time is unusual for this client", "device_ip": "the IP address is hidden", "device": "the device data raises the risk", "email": "the email data raises the risk",
         "address_missing": "the billing address is missing", "address": "the address data raises the risk", "card": "fraud on similar cards is {card}%", "product": "fraud is more common with this kind of product",
@@ -91,30 +104,41 @@ def template(f: dict, lang: str) -> dict:
 
 def problems(a: dict, f: dict, lang: str) -> list[str]:
     """Reasons not to show an LLM answer. An empty list means it may be shown."""
-    if not (isinstance(a, dict) and isinstance(a.get("call"), list) and 1 <= len(a["call"]) <= 4 and all(isinstance(s, str) and s.strip() for s in [a.get("why"), a.get("yes"), a.get("no"), *a["call"]])):
-        return ["shape"]
-    text, call, found = " ".join([a["why"], a["yes"], a["no"], *a["call"]]), " ".join(a["call"]), []
-    if len(text) > 1400:
+    if not (isinstance(a, dict) and isinstance(a.get("call"), list) and len(a["call"]) == 2 and all(isinstance(s, str) and s.strip() for s in [a.get("why"), *a["call"]])):
+        return ["the answer must have why and exactly 2 sentences in call"]
+    why, call, given, found = a["why"], " ".join(a["call"]), " ".join(f["reasons"]), []
+    text = f"{why} {call}"
+    if len(text) > 900:
         found.append("too long")
-    known = set(re.findall(r"\d+", " ".join([*(str(x) for x in f["values"].values() if x is not None), *f["reasons"]]))) | {"1", "24", "100"}
-    if set(re.findall(r"\d+", re.sub(r"(?<=\d)[ \u00a0\u202f,](?=\d{3}\b)", "", text))) - known:
-        found.append("a number that is not in the facts")
+    numbers = lambda x: set(re.findall(r"\d+", re.sub(r"(?<=\d)[ \u00a0\u202f,](?=\d{3}\b)", "", x)))
+    if numbers(why) - numbers(given) - numbers(f"{f['values']['amt']} {f['values']['score']} 100"):
+        found.append("why has a number that is not in the reasons")
+    if numbers(call) != numbers(f["values"]["amt"]) or "?" not in a["call"][1]:
+        found.append("call must name only the amount and end with a question")
     if re.search(r"\b(pin|cvv|cvc|otp|sms)\b|parol|şifrə|парол|пин-?код|password", text, re.I):
-        found.append("asks about secrets")
-    cyrillic = len(re.findall(r"[а-яё]", text, re.I))
-    if (lang == "ru") != (cyrillic > 40) or (lang == "az" and not re.search("[əığşç]", text)):
+        found.append("it mentions secrets")
+    if re.search(r"[\[\]{}<>*#]", text):
+        found.append("it has a placeholder or markdown")
+    if re.search(r"fırıldaq|dələduz|мошенник|вор\b|fraudster|thief|guilty|salam|здравствуйте|hello|зовут|my name|adım|\banaliti|аналитик|analyst", text, re.I):
+        found.append("it accuses somebody, greets or introduces a person")
+    if re.search(USUAL, why, re.I) and not re.search(USUAL, given, re.I):
+        found.append("why compares with the usual amount, but no reason says that")
+    if re.search(GUESS[lang][1], given, re.I) and not re.search(GUESS[lang][1], why, re.I):
+        found.append(f"why must keep the word {GUESS[lang][0]} for the guessed reasons")
+    if (lang == "ru") != (len(re.findall(r"[а-яё]", text, re.I)) > 40) or (lang == "az" and not re.search("[əığşç]", text)):
         found.append("wrong language")
-    if str(f["values"]["score"]) in re.findall(r"\d+", call) and str(f["values"]["score"]) not in re.findall(r"\d+", f["values"]["amt"]):
-        found.append("tells the client the score")
     return found
 
 
-def ask_llm(f: dict, lang: str, key: str) -> dict:
-    user = {"decision": {"high": "hold the payment and call the client", "medium": "ask the client to confirm"}[f["band"]],
-            "amount_usd": f["values"]["amt"], "risk_score_of_100": f["values"]["score"], "reasons_strongest_first": f["reasons"]}
-    body = {"model": MODEL, "temperature": 0.3, "max_completion_tokens": 1500, "reasoning_effort": "low",
-            "response_format": {"type": "json_schema", "json_schema": {"name": "advice", "strict": True, "schema": SCHEMA}},
-            "messages": [{"role": "system", "content": SYSTEM.format(language=LANGS[lang])}, {"role": "user", "content": json.dumps(user, ensure_ascii=False)}]}
+def ask_llm(f: dict, lang: str, key: str, feedback: tuple | None = None) -> dict:
+    ask = lambda amt, reasons: {"role": "user", "content": json.dumps({"amount_usd": amt, "reasons_strongest_first": reasons}, ensure_ascii=False)}
+    reasons, answer = EXAMPLE[lang]
+    messages = [{"role": "system", "content": SYSTEM.format(language=LANGS[lang], guess=f'"{GUESS[lang][0]}"')},
+                ask("950", reasons), {"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)}, ask(f["values"]["amt"], f["reasons"])]
+    if feedback:   # the first answer failed the checks: say why
+        messages += [{"role": "assistant", "content": json.dumps(feedback[0], ensure_ascii=False)}, {"role": "user", "content": "Fix this and answer again: " + "; ".join(feedback[1])}]
+    body = {"model": MODEL, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
+            "response_format": {"type": "json_schema", "json_schema": {"name": "advice", "strict": True, "schema": SCHEMA}}, "messages": messages}
     request = urllib.request.Request(URL, json.dumps(body).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "fraud-detection-demo"})
     with urllib.request.urlopen(request, timeout=20) as r:
         return json.loads(json.load(r)["choices"][0]["message"]["content"])
@@ -137,22 +161,25 @@ class Assistant:
         if cached:
             return cached
         key = os.environ.get("GROQ_API_KEY")
-        if key and f["band"] != "low":
+        feedback = None
+        if key and f["band"] != "low" and f["reasons"]:
             for _ in range(2):   # one more try when the answer fails the checks
                 if not self.allowed():
                     break
                 self.calls.append(time.time())
                 try:
-                    a = self.llm(f, lang, key)
+                    a = self.llm(f, lang, key, feedback)
                 except Exception as e:   # the analyst still gets an answer
                     print("assistant: LLM failed:", type(e).__name__, getattr(e, "code", ""), flush=True)
                     break
                 bad = problems(a, f, lang)
                 if not bad:
-                    out = {"source": "ai", "model": MODEL.split("/")[-1], **{x: a[x] for x in ("why", "call", "yes", "no")}, **fixed}
+                    # The greeting and the bank's next steps are fixed: they are policy, not something to improvise
+                    out = {"source": "ai", "model": MODEL.split("/")[-1], "why": a["why"], "call": [T[lang]["call"][0], *a["call"]], "yes": T[lang]["yes"], "no": T[lang]["no"], **fixed}
                     self.cache[k] = out
                     if len(self.cache) > CACHE:
                         self.cache.popitem(last=False)
                     return out
                 print("assistant: answer rejected:", bad, flush=True)
+                feedback = (a, bad)
         return {"source": "template", **template(f, lang), **fixed}
