@@ -40,6 +40,9 @@ def main() -> None:
                       "stopped_cases": m["stopped_cases"], "honest_checked": m["reviews"] - round(m["precision"] * m["reviews"]), "random_usd": round(float(np.mean(rnd)))})
         print(curve[-1])
 
+    # what a team without a model could do with the same number of checks: look at the largest payments
+    largest = round(at_budget(*cols, test.amt.to_numpy(), int(len(test) * 0.01))["stopped_usd"])
+
     days = test.groupby("day").filter(lambda g: len(g) > 1500).groupby("day")
     hits = days.apply(lambda g: g.nlargest(QUEUE, "priority").is_fraud.sum(), include_groups=False)
     day = int(hits[hits == int(hits.median())].index[0])
@@ -60,7 +63,7 @@ def main() -> None:
         fraud, noticed = (g.is_fraud == 1).to_numpy(), band(g) > 0
         month.append({"day": number, "payments": len(g), "fraud_cases": int(fraud.sum()), "fraud_usd": round(float(g.amt[fraud].sum())),
                       "noticed_usd": round(float(g.amt[fraud & noticed].sum())), "live": bool(d == day)})
-    out = {"live": live, "days": month, "payments": len(test), "fraud_cases": int(test.is_fraud.sum()), "fraud_usd": round(float(test.amt[test.is_fraud == 1].sum())), "curve": curve,
+    out = {"largest_usd": largest, "live": live, "days": month, "payments": len(test), "fraud_cases": int(test.is_fraud.sum()), "fraud_usd": round(float(test.amt[test.is_fraud == 1].sum())), "curve": curve,
            "day": {"payments": len(today), "fraud_cases": int(today.is_fraud.sum()), "fraud_usd": round(float(today.amt[today.is_fraud == 1].sum()))}, "queue": queue}
     (ROOT / "src" / "api" / "static" / "dashboard.json").write_text(json.dumps(out, separators=(",", ":")))
     print(out["day"], [(q["tx"]["amt"], q["is_fraud"]) for q in queue])

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fraud Detection</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313224a'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.400 8.300-8 10-4.600-1.700-8-5-8-10V9z M12.500 15.500l2.500 2.500 4.500-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<meta property="og:title" content="Fraud Detection: catching payments made with stolen cards">
+<meta property="og:description" content="An interactive demo on 590,540 real payments. Checking 1% of payments could have saved half of the stolen money.">
+<meta property="og:image" content="https://fraud-risk-demo.onrender.com/preview.png"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Checks online card payments for stolen cards, explains the reasons and shows what a bank should do. Built on 89,326 real test payments.">
 <style>
 /* Hallmark v2.0.0 (github.com/Nutlope/hallmark, MIT), scope: app screen, genre: modern-minimal, signature: one real day of payments sorted live by the model */
@@ -88,6 +92,10 @@
   .gz { position:relative; height:12px; margin:12px 0 20px; display:grid; grid-template-columns:11fr 66fr 23fr; gap:2px; } .gz span:nth-child(1) { background:var(--green); } .gz span:nth-child(2) { background:var(--focus); } .gz span:nth-child(3) { background:var(--red); } .gz span { border-radius:2px; } .gz i { position:absolute; inset:0; } .gz i::before { content:""; position:absolute; left:-2px; top:-5px; width:4px; height:22px; background:var(--ink); border-radius:2px; box-shadow:0 0 0 2px var(--sheet); }
   @media (max-width:560px) { .cnt { grid-template-columns:repeat(2,minmax(0,1fr)); } .cnt dd { font-size:22px; } #cv { height:300px; } .out .gz { grid-column:1/-1; margin:12px 0 4px; } .ctl input { flex-basis:100%; order:3; } .ctl label[for=tm] { display:none; } }
   .out { transition:background-color .3s var(--ease); } .side nav button,.days button,.cmp button,.act { transition:background-color .15s var(--ease),transform .15s var(--ease); } .act:active,.cmp button:active { transform:scale(.97); } .lr i.up { transform-origin:left; } .lr i.dn { transform-origin:right; }
+  .wrap { margin-inline:auto; } .kpi.win { background:var(--blue-soft); } .kpi b { font-size:26px; } .start { margin:0 0 16px; }
+  .out.old { opacity:.35; } .fld input[aria-invalid=true] { border-color:var(--red); outline-color:var(--red); } .which.bad { color:var(--red); font-weight:600; }
+  .tour { position:fixed; right:28px; bottom:28px; width:min(440px,calc(100vw - 24px)); background:var(--ink); color:var(--sheet); border-radius:14px; padding:20px 24px; box-shadow:0 12px 40px var(--track-ink); z-index:9; } .tour p { margin:0; font-size:17px; line-height:1.45; } .tour .dots { display:flex; gap:8px; margin:0 0 12px; } .tour .dots i { width:28px; height:4px; border-radius:2px; background:var(--lead); } .tour .dots i.on { background:var(--sheet); } .tour div { display:flex; gap:12px; margin-top:16px; } .tour .act { margin:0; min-height:44px; } .tour .act.p { background:var(--sheet); color:var(--ink); border-color:var(--sheet); } .tour .act.p:hover { background:var(--blue-soft); color:var(--ink); border-color:var(--blue-soft); } .tour .act:not(.p):hover { background:var(--lead); color:var(--sheet); } .tour .act:not(.p) { background:none; color:var(--sheet); border-color:var(--side-soft); }
+  @media (max-width:560px) { .kpi b { font-size:21px; } .tour { right:12px; bottom:12px; } .tour p { font-size:16px; } }
 </style>
 </head>
 <body>
@@ -98,6 +106,7 @@
   <div class="head"><div><h1 id="h1"></h1><p id="hp"></p></div><span class="lang" role="group" aria-label="Language"><button type="button" data-l="az">AZ</button><button type="button" data-l="ru">RU</button><button type="button" data-l="en">EN</button></span></div>
   <p id="err" role="alert" hidden></p>
   <div class="view" data-view="over">
+    <button type="button" class="act p start" id="start" data-t="tour"></button>
     <div class="kpis" id="kpis"></div>
     <section class="card live" id="live"><h2 data-t="d_h"></h2><p class="p" data-t="d_p"></p>
       <dl class="cnt" id="cnt"></dl><canvas id="cv" role="img"></canvas>
@@ -121,17 +130,20 @@
     <p class="note" data-t="simnote"></p><details><summary data-t="table"></summary><div class="scroll" id="tab"></div></details></section>
     <h2 style="font-size:21px;margin:26px 0 4px" data-t="l_h"></h2><ul class="limits" id="lim"></ul></div>
 </main>
+<section class="tour" id="tour" role="dialog" aria-live="polite" hidden><p class="dots" id="tdots"></p><p id="tt"></p><div><button type="button" class="act" id="tx" data-t="cls"></button><button type="button" class="act p" id="tn"></button></div></section>
 <script>
 const grp = s => s.replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0"), num = n => grp(String(Math.round(n))), usd = n => { const [a,b] = Number(n).toFixed(2).split("."); return grp(a)+(b==="00"?"":"."+b)+" USD"; };
 const k$ = n => num(Math.round(n/1000)*1000)+" USD", pc = p => Math.round(p*100)+"%", pc1 = p => (p<.001?"<0.1":(p*100).toFixed(p<.1?1:0))+"%", x = k => k>=10?Math.round(k):k.toFixed(1), hh = h => String(h).padStart(2,"0")+":00";
 const ru = (n,a,b,c) => { const d=n%10,h=n%100; return num(n)+" "+(d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c); };
 const T = {
 az:{
+  tour:"1 dəqiqədə göstər", nxt:"Növbəti", fin:"Özüm baxım", cls:"Bağla", slow:"Server oyanır, bir az gözlə. Özü yenidən yoxlayacaq.", src:"Data: 590 540 real ödəniş (IEEE-CIS)", rng:(a,b,m)=>`${num(a)} ilə ${num(b)} arasında rəqəm yaz.${m?" Datada bundan böyük ödəniş yoxdur.":""}`,
+  steps:["Bu, real bir gündür. Hər nöqtə bir ödənişdir. Model hər birinə baxıb qərar verir: burax, təsdiq istə və ya saxla.","Adi ödəniş: 41 USD, həmişəki kimi. Risk 5, bank onu buraxır.","İndi oğru ödəyir: məbləğ 10 dəfə böyükdür, karta 20-yə yaxın ünvan bağlıdır. Risk 99. Bank ödənişi saxlayır və səbəbləri görür.","İndi sən analitiksən. 10 real ödənişi saxla və ya burax, düzgün cavabı dərhal görəcəksən.","Nəticə: 1% ödənişi yoxlamaqla bank 477 000 USD-dən 238 000-ni xilas edə bilərdi. Ən böyük ödənişləri yoxlasaydı, cəmi 76 000."],
   f_c:"Ödənişin məlumatları", over_t:(n)=>`Gün bitdi. Sistem ${n} fraud ödənişi işarələmədi: heç bir model hamısını tapmır.`,
   d_h:"Real bir gün canlı", d_p:"Hər nöqtə bir ödənişdir. Model onu buraxır, təsdiq istəyir və ya saxlayır. Sarı və ya qırmızı nöqtəyə bas.", lanes:["Burax","Təsdiq istə","Saxla"], pays:"Ödənişlər", mdl:"Model", play:"Başlat", pause:"Dayandır", replay:"Yenidən", tm:"Günün vaxtı", spd:"Sürət", spds:["yavaş","adi","sürətli"], cnt:["Vaxt","Yoxlanılıb","Şübhəli","Onlardan fraud"],
   dot:(a,h,b,f)=>`${a}, saat ${h}. Tövsiyə: ${b}. Əslində: ${f?"fraud idi":"düzgün müştəri idi"}.`, g_h:"Hər gün nə qədər pul oğurlanırdı?", g_p:"Mavi: sistemin işarələdiyi fraud. Zolaqlı: işarələmədiyi. Günə bas.", g_i:(d)=>`${d.day}-ci gün: ${num(d.payments)} ödəniş, ${num(d.fraud_cases)} fraud. Oğurlanıb: ${usd(d.fraud_usd)}, sistem işarələyib: ${usd(d.noticed_usd)}.`, g_l:"Yuxarıdakı canlı gün budur.", day:"Gün", safeu:"Risk şkalası",
-  nav:{over:"Bankın bir günü",check:"Ödənişi yoxla",queue:"Analitik kimi yoxla",signs:"Fraud əlamətləri",money:"Nə qədər pul qoruyuruq"}, o_h:"Kart ödənişlərinin yoxlanması", o_p:"Sistem oğurlanmış kartla edilən ödənişləri tapır və banka nə etməli olduğunu deyir.",
-  kpi:["Bir ayda ödəniş","Oğurlanan məbləğ","Dayandırıla bilərdi","Yüksək risk"], kpis:(d,c)=>["real test ayı",`${num(d.fraud_cases)} fraud ödəniş`,`cəmi ${c.share*100}% ödənişi yoxlamaqla`,"ödənişi model qırmızı işarələyib"],
+  nav:{over:"Bankın bir günü",check:"Ödənişi yoxla",queue:"Analitik kimi yoxla",signs:"Fraud əlamətləri",money:"Nə qədər pul qoruyuruq"}, o_h:"Oğurlanmış kartla ödəyən oğrunu necə tutmaq olar?", o_p:"Bank bütün ödənişləri yoxlaya bilmir. Model hər 100 ödənişdən ən şübhəli birini seçir. Bununla oğurlanan pulun yarısını xilas etmək olardı.",
+  kpi:["Bir ayda oğurlanıb","Modelsiz xilas etmək olardı","Model ilə","Yoxlamaq lazımdır"], kpis:(d,c)=>[`${num(d.fraud_cases)} fraud ödəniş`,"ən böyük ödənişləri yoxlasaydıq","eyni iş, 3 dəfə çox pul",`${num(d.payments)} ödənişdən, yəni 1%`],
   f_h:"Ödənişi yoxla", f_p:"Rəqəmləri dəyiş, risk dərhal yenidən hesablanır.", f:{amt:"Məbləğ, USD",mean:"Müştərinin adi ödənişi, USD",hour:"Son 1 saatda ödəniş",link:"Karta bağlı ünvan və əlaqə (çox güman)",past:"Kartla əvvəlki ödəniş (çox güman)",card:"Oxşar kartlarda fraud",addr:"Ödəniş ünvanı",ip:"IP ünvanı"},
   o:{card:["Az: 2%","Orta: 3.5%","Çox: 20%"],addr:["Yazılıb","Yazılmayıb"],ip:["Açıqdır","Gizlidir"]}, score:"Risk balı", of:"100-dən", todo:"Bank nə etsin?", act:{high:["Saxla","Ödənişi saxla və müştəriyə zəng et"],medium:["Təsdiq istə","Tətbiqdə üz və ya barmaq izi ilə təsdiq istə"],low:["Burax","Müştərini narahat etmə"]},
   w_h:"Niyə belə qərar verir?", w_p:"Qırmızı riski artırır, mavi azaldır. Uzun xətt güclü səbəb deməkdir.", c_h:"Qərar necə dəyişir?", c_p:"Eyni model, fərqli ödəniş.", safe:"Adi ödəniş", bad:"Şübhəli ödəniş", cr:(v)=>[`Məbləğ: ${num(v.amt)} USD, adətən ${num(v.mean)}`,`Son 1 saatda ödəniş: ${v.hour}`,`Ünvan və əlaqə: ${v.link}`,`Oxşar kartlarda fraud: ${pc(v.card)}`,v.addr?"Ünvan yazılmayıb":"Ünvan yazılıb",v.ip?"IP gizlidir":"IP açıqdır"], put:"Yoxlamaya qoy", tb_h:"Bir günün ən vacib 10 ödənişi", tb_p:"Real ödənişlər. Sətrə bas, yuxarıda səbəbini gör.", tb:["Vaxt","Məbləğ","Risk","Tövsiyə"], real:u=>`Seçilib: real ödəniş, ${u}`, own:"Seçilib: sənin yazdığın ödəniş", m_h:"Yoxlama nə qədər pul qoruyur?", m_p:"Sürüşdürgəni çək: işçilər nə qədər çox ödəniş yoxlasa, o qədər çox pul qalır.",
@@ -154,11 +166,13 @@ az:{
   R:{amount:"Məbləğ",speed:"Ödəniş sürəti",testing:"Təkrarlanan ödənişlər",history:"Müştərinin tarixçəsi",time:"Vaxt",device:"Cihaz və şəbəkə",email:"Email",address:"Ünvan",card:"Kart növü",product:"Məhsul növü",linked:"Karta bağlı ünvan və əlaqələr (çox güman)",card_past:"Kartla əvvəlki ödənişlər (çox güman)"},
   D:{first:"İlk ödəniş, müqayisə üçün tarixçə yoxdur",amt:(k,m)=>k>=2?`Adi ödənişindən ${x(k)} dəfə böyük (adi: ${m})`:`Müştərinin orta ödənişi: ${m}`,speed:(h,d)=>d?`Son 1 saatda ${h}, 24 saatda ${d} ödəniş`:"24 saatda başqa ödəniş yoxdur",same:n=>`Eyni məbləğ 24 saatda ${n} dəfə`,small:n=>`Oxşar kartlarla ${n} kiçik ödəniş`,norep:"Şübhəli təkrar yoxdur",newc:"Yeni müştəri",old:(n,d)=>`${n} əvvəlki ödəniş, kart ${d} gündür işlədilir`,proxy:"IP ünvanı gizlidir",newdev:"Yeni cihaz",mob:"Telefon",desk:"Kompüter",nodev:"Cihaz məlumatı yoxdur",rmail:e=>`Alıcının emaili: ${e}`,nomail:"Alıcının emaili yazılmayıb",noaddr:"Ödəniş ünvanı yazılmayıb",fails:n=>`${n} uyğunsuzluq`,addrok:"Ünvan yazılıb",card:p=>`Oxşar kartlarda fraud: ${p}, orta: ${pc1(D.base_rate)}`,prod:p=>`Bu məhsulda fraud: ${p}, orta: ${pc1(D.base_rate)}`,linked:n=>n<3?"Az ünvan və əlaqə, bu adi haldır":`Təxminən ${n} fərqli ünvan, email və ya telefon, adətən 1 – 2`,past:n=>n?`Təxminən ${n} əvvəlki ödəniş`:"Ödəniş sistemi əvvəlki ödəniş görmür"} },
 ru:{
+  tour:"Показать за 1 минуту", nxt:"Дальше", fin:"Посмотрю сам", cls:"Закрыть", slow:"Сервер просыпается, подожди немного. Проверю ещё раз сам.", src:"Данные: 590 540 реальных платежей (IEEE-CIS)", rng:(a,b,m)=>`Введи число от ${num(a)} до ${num(b)}.${m?" Платежей больше в данных нет.":""}`,
+  steps:["Это один настоящий день. Каждая точка это платёж. Модель смотрит на каждый и решает: отпустить, попросить подтвердить или задержать.","Обычный платёж: 41 USD, как всегда. Риск 5, банк его отпускает.","А теперь платит вор: сумма в 10 раз больше, с картой связано около 20 адресов. Риск 99. Банк задерживает платёж и видит причины.","Теперь аналитик ты. Задержи или отпусти 10 настоящих платежей и сразу увидишь правильный ответ.","Итог: проверив 1% платежей, банк мог спасти 238 000 USD из 477 000. Если проверять просто самые крупные, вышло бы 76 000."],
   f_c:"Данные платежа", over_t:(n)=>`День закончился. ${ru(n,"мошеннический платёж","мошеннических платежа","мошеннических платежей")} система не отметила: ни одна модель не находит всё.`,
   d_h:"Один реальный день вживую", d_p:"Каждая точка это платёж. Модель отпускает его, просит подтвердить или задерживает. Нажми на жёлтую или красную точку.", lanes:["Отпустить","Подтвердить","Задержать"], pays:"Платежи", mdl:"Модель", play:"Пуск", pause:"Пауза", replay:"Ещё раз", tm:"Время дня", spd:"Скорость", spds:["медленно","обычно","быстро"], cnt:["Время","Проверено","Подозрительных","Из них мошеннических"],
   dot:(a,h,b,f)=>`${a} в ${h}. Совет: ${b.toLowerCase()}. На самом деле: ${f?"мошенничество":"честный клиент"}.`, g_h:"Сколько денег крали каждый день?", g_p:"Синее: мошенничество, которое система отметила. Полосатое: не отметила. Нажми на день.", g_i:(d)=>`День ${d.day}: ${ru(d.payments,"платёж","платежа","платежей")}, из них мошеннических ${num(d.fraud_cases)}. Украли ${usd(d.fraud_usd)}, система отметила ${usd(d.noticed_usd)}.`, g_l:"Этот день показан вживую выше.", day:"День", safeu:"Шкала риска",
-  nav:{over:"Один день банка",check:"Проверить платёж",queue:"Побудь аналитиком",signs:"Признаки мошенника",money:"Сколько денег спасаем"}, o_h:"Проверка платежей картой", o_p:"Система находит платежи украденной картой и подсказывает банку, что делать.",
-  kpi:["Платежей за месяц","Украли за месяц","Можно было остановить","Высокий риск"], kpis:(d,c)=>["реальный тестовый месяц",ru(d.fraud_cases,"мошеннический платёж","мошеннических платежа","мошеннических платежей"),`проверив всего ${c.share*100}% платежей`,"столько платежей модель отметила красным"],
+  nav:{over:"Один день банка",check:"Проверить платёж",queue:"Побудь аналитиком",signs:"Признаки мошенника",money:"Сколько денег спасаем"}, o_h:"Как поймать вора, который платит чужой картой?", o_p:"Банк не может проверить все платежи. Модель выбирает из каждых 100 один, самый подозрительный. Так можно было спасти половину украденных денег.",
+  kpi:["Украли за месяц","Спасли бы без модели","Спасли бы с моделью","Нужно проверить"], kpis:(d,c)=>[ru(d.fraud_cases,"мошеннический платёж","мошеннических платежа","мошеннических платежей"),"если проверять самые крупные платежи","та же работа, денег в 3 раза больше",`из ${num(d.payments)} платежей, это 1%`],
   f_h:"Проверить платёж", f_p:"Меняй значения, риск сразу пересчитается.", f:{amt:"Сумма, USD",mean:"Обычный платёж клиента, USD",hour:"Платежей за последний час",link:"Адресов и контактов у карты (скорее всего)",past:"Прошлых платежей картой (скорее всего)",card:"Мошенничество с похожими картами",addr:"Адрес платежа",ip:"IP-адрес"},
   o:{card:["Мало: 2%","Средне: 3.5%","Много: 20%"],addr:["Указан","Не указан"],ip:["Открыт","Скрыт"]}, score:"Оценка риска", of:"из 100", todo:"Что делать банку?", act:{high:["Задержать","Задержать платёж и позвонить клиенту"],medium:["Подтвердить","Попросить подтвердить лицом или отпечатком в приложении"],low:["Отпустить","Не беспокоить клиента"]},
   w_h:"Почему такое решение?", w_p:"Красное повышает риск, синее снижает. Чем длиннее полоска, тем сильнее причина.", c_h:"Как меняется решение?", c_p:"Модель одна, платежи разные.", safe:"Обычный платёж", bad:"Подозрительный платёж", cr:(v)=>[`Сумма: ${num(v.amt)} USD, обычно ${num(v.mean)}`,`Платежей за час: ${v.hour}`,`Адресов и контактов: ${v.link}`,`Мошенничество с похожими картами: ${pc(v.card)}`,v.addr?"Адрес не указан":"Адрес указан",v.ip?"IP скрыт":"IP открыт"], put:"Подставить в проверку", tb_h:"10 самых важных платежей за день", tb_p:"Реальные платежи. Нажми на строку, причины появятся выше.", tb:["Время","Сумма","Риск","Совет"], real:u=>`Выбран реальный платёж на ${u}`, own:"Выбран твой платёж", m_h:"Сколько денег спасает проверка?", m_p:"Двигай ползунок: чем больше платежей проверят сотрудники, тем больше денег останется.",
@@ -181,11 +195,13 @@ ru:{
   R:{amount:"Сумма",speed:"Скорость платежей",testing:"Повторы",history:"История клиента",time:"Время",device:"Устройство и сеть",email:"Email",address:"Адрес",card:"Тип карты",product:"Тип товара",linked:"Адреса и контакты карты (скорее всего)",card_past:"Прошлые платежи картой (скорее всего)"},
   D:{first:"Первый платёж, сравнить не с чем",amt:(k,m)=>k>=2?`Больше обычной в ${k>=10?ru(Math.round(k),"раз","раза","раз"):x(k)+" раза"} (обычно ${m})`:`Средний платёж клиента: ${m}`,speed:(h,d)=>d?`За час: ${h}, за 24 часа: ${d}`:"Других платежей за 24 часа нет",same:n=>`Та же сумма за 24 часа: ${n} раз`,small:n=>`Мелких платежей с похожих карт: ${n}`,norep:"Подозрительных повторов нет",newc:"Новый клиент",old:(n,d)=>`Прошлых платежей: ${n}, карте ${ru(d,"день","дня","дней")}`,proxy:"IP-адрес скрыт",newdev:"Новое устройство",mob:"Телефон",desk:"Компьютер",nodev:"Нет данных об устройстве",rmail:e=>`Email получателя: ${e}`,nomail:"Email получателя не указан",noaddr:"Адрес не указан",fails:n=>`Несовпадений: ${n}`,addrok:"Адрес указан",card:p=>`Мошенничество с похожими картами: ${p}, в среднем ${pc1(D.base_rate)}`,prod:p=>`Мошенничество с этим товаром: ${p}, в среднем ${pc1(D.base_rate)}`,linked:n=>n<3?"Мало адресов и контактов, это обычно":`Около ${n} разных адресов, email или телефонов, обычно 1 – 2`,past:n=>n?`Прошлых платежей: около ${n}`:"Платёжная система не видит прошлых платежей"} },
 en:{
+  tour:"Show me in 1 minute", nxt:"Next", fin:"Explore it myself", cls:"Close", slow:"The server is waking up, please wait. It will try again by itself.", src:"Data: 590,540 real payments (IEEE-CIS)", rng:(a,b,m)=>`Enter a number from ${num(a)} to ${num(b)}.${m?" The data has no larger payment.":""}`,
+  steps:["This is one real day. Every dot is a payment. The model looks at each one and decides: release it, ask to confirm it or hold it.","An ordinary payment: 41 USD, as always. Risk 5, the bank releases it.","Now a thief is paying: the amount is 10 times larger and about 20 addresses are linked to the card. Risk 99. The bank holds the payment and sees the reasons.","Now you are the analyst. Hold or release 10 real payments and see the right answer at once.","The result: by checking 1% of payments the bank could have saved 238,000 of 477,000 USD. Checking just the largest ones would have saved 76,000."],
   f_c:"Payment details", over_t:(n)=>`The day is over. The system did not mark ${n} fraud payments: no model finds them all.`,
   d_h:"One real day, live", d_p:"Every dot is a payment. The model releases it, asks for confirmation or holds it. Press a yellow or red dot.", lanes:["Release","Confirm","Hold"], pays:"Payments", mdl:"Model", play:"Play", pause:"Pause", replay:"Play again", tm:"Time of day", spd:"Speed", spds:["slow","normal","fast"], cnt:["Time","Checked","Suspicious","Fraud among them"],
   dot:(a,h,b,f)=>`${a} at ${h}. Advice: ${b.toLowerCase()}. In fact: ${f?"fraud":"an honest client"}.`, g_h:"How much was stolen each day?", g_p:"Blue: fraud the system marked. Striped: fraud it did not mark. Press a day.", g_i:(d)=>`Day ${d.day}: ${num(d.payments)} payments, ${num(d.fraud_cases)} of them fraud. Stolen: ${usd(d.fraud_usd)}, marked by the system: ${usd(d.noticed_usd)}.`, g_l:"This day is shown live above.", day:"Day", safeu:"Risk scale",
-  nav:{over:"A day at the bank",check:"Check a payment",queue:"Be the analyst",signs:"Signs of fraud",money:"Money saved"}, o_h:"Card payment checks", o_p:"The system finds payments made with stolen cards and tells the bank what to do.",
-  kpi:["Payments in a month","Stolen in the month","Could have been stopped","High risk"], kpis:(d,c)=>["a real test month",`${num(d.fraud_cases)} fraud payments`,`by checking only ${c.share*100}% of payments`,"payments marked red by the model"],
+  nav:{over:"A day at the bank",check:"Check a payment",queue:"Be the analyst",signs:"Signs of fraud",money:"Money saved"}, o_h:"How do you catch a thief paying with a stolen card?", o_p:"A bank cannot check every payment. The model picks the most suspicious one in every 100. That could have saved half of the stolen money.",
+  kpi:["Stolen in a month","Saved without the model","Saved with the model","Payments to check"], kpis:(d,c)=>[`${num(d.fraud_cases)} fraud payments`,"if the team checks the largest payments","the same work, 3 times more money",`of ${num(d.payments)} payments, that is 1%`],
   f_h:"Check a payment", f_p:"Change the values and the risk is recalculated at once.", f:{amt:"Amount, USD",mean:"Client's usual payment, USD",hour:"Payments in the last hour",link:"Addresses and contacts of the card (most likely)",past:"Earlier payments with the card (most likely)",card:"Fraud on similar cards",addr:"Billing address",ip:"IP address"},
   o:{card:["Low: 2%","Average: 3.5%","High: 20%"],addr:["Given","Missing"],ip:["Open","Hidden"]}, score:"Risk score", of:"of 100", todo:"What should the bank do?", act:{high:["Hold","Hold the payment and call the client"],medium:["Confirm","Ask for face or fingerprint in the app"],low:["Release","Do not bother the client"]},
   w_h:"Why this decision?", w_p:"Red raises the risk, blue lowers it. A longer bar is a stronger reason.", c_h:"How does the decision change?", c_p:"The same model, different payments.", safe:"Ordinary payment", bad:"Suspicious payment", cr:(v)=>[`Amount: ${num(v.amt)} USD, usually ${num(v.mean)}`,`Payments in an hour: ${v.hour}`,`Addresses and contacts: ${v.link}`,`Fraud on similar cards: ${pc(v.card)}`,v.addr?"No billing address":"Billing address given",v.ip?"IP is hidden":"IP is open"], put:"Put into the check", tb_h:"The day's 10 most important payments", tb_p:"Real payments. Press a row to see the reasons above.", tb:["Time","Amount","Risk","Advice"], real:u=>`Selected: a real payment of ${u}`, own:"Selected: your own payment", m_h:"How much money do checks save?", m_p:"Move the slider: the more payments the team checks, the more money stays.",
@@ -208,7 +224,7 @@ en:{
   R:{amount:"Amount",speed:"Payment speed",testing:"Repeats",history:"Client history",time:"Time",device:"Device and network",email:"Email",address:"Address",card:"Kind of card",product:"Kind of product",linked:"Addresses and contacts of the card (most likely)",card_past:"Earlier payments with the card (most likely)"},
   D:{first:"First payment, nothing to compare with",amt:(k,m)=>k>=2?`${x(k)} times the usual payment (${m})`:`This client's average payment: ${m}`,speed:(h,d)=>d?`${h} in the last hour, ${d} in 24 hours`:"No other payments in 24 hours",same:n=>`The same amount ${n} times in 24 hours`,small:n=>`${n} small payments with similar cards`,norep:"No suspicious repeats",newc:"New client",old:(n,d)=>`${n} earlier payments, card used for ${d} days`,proxy:"The IP address is hidden",newdev:"New device",mob:"Phone",desk:"Computer",nodev:"No device data",rmail:e=>`Recipient email: ${e}`,nomail:"No recipient email",noaddr:"No billing address",fails:n=>`${n} mismatches`,addrok:"Address given",card:p=>`Fraud on similar cards: ${p}, average ${pc1(D.base_rate)}`,prod:p=>`Fraud with this product: ${p}, average ${pc1(D.base_rate)}`,linked:n=>n<3?"Few addresses and contacts, which is usual":`About ${n} different addresses, emails or phones, usually 1 – 2`,past:n=>n?`About ${n} earlier payments`:"The payment system sees no earlier payments"} }
 };
-let L = new URLSearchParams(location.search).get("lang"); if (!T[L]) L = "az";
+let L = new URLSearchParams(location.search).get("lang"); if (!T[L]) L = (navigator.languages||[navigator.language||"en"]).map(x => x.slice(0,2)==="tr"?"az":x.slice(0,2)).find(x => T[x])||"en";
 let D = null, cap = 4, sel = 0, sign = "card_risk", turn = 0, done = {};
 const $ = id => document.getElementById(id), score = r => Math.min(99,Math.max(1,Math.round(r.risk_score*100))), link = t => Math.max(t.c1||0,t.c2||0,t.c6||0,t.c11||0);
 
@@ -284,20 +300,20 @@ const bar = (z,m) => `<div class="lr" role="img" aria-label="${z.contribution>0?
 function drawForm() {
   const t = T[L], n = (k,max) => `<label class="fld"><span>${t.f[k]}</span><input type="number" inputmode="decimal" data-f="${k}" min="${k==="amt"?1:0}" max="${max}" step="any" value="${form[k]===null?"":form[k]}"></label>`;
   const near = [.02,.035,.2].reduce((a,b) => Math.abs(b-form.card)<Math.abs(a-form.card)?b:a), sel = (k,vs,v) => `<label class="fld"><span>${t.f[k]}</span><select data-f="${k}">${vs.map((x,i) => `<option value="${x}" ${x===v?"selected":""}>${t.o[k][i]}</option>`).join("")}</select></label>`;
-  $("form").innerHTML = n("amt",100000)+n("mean",100000)+n("hour",50)+n("link",500)+n("past",1000)+sel("card",[.02,.035,.2],near)+sel("addr",[0,1],form.addr)+sel("ip",[0,1],form.ip);
+  $("form").innerHTML = n("amt",31937)+n("mean",31937)+n("hour",10)+n("link",50)+n("past",1000)+sel("card",[.02,.035,.2],near)+sel("addr",[0,1],form.addr)+sel("ip",[0,1],form.ip);
 }
 async function drawCheck() {
   const mine = ++turn, t = T[L], b = body(form,base,touched);
-  $("which").textContent = row>=0 && !touched.size ? t.real(usd(b.amt)) : t.own;
+  $("which").classList.remove("bad"); $("which").textContent = row>=0 && !touched.size ? t.real(usd(b.amt)) : t.own;
   document.querySelectorAll("#tbl tbody tr").forEach((r,i) => r.classList.toggle("on",i===row && !touched.size));
   try { const r = await ask(b); if (mine!==turn) return; const [a,m] = topReasons(r);
     $("out").className = "out "+r.band; $("out").innerHTML = `<small>${t.score}</small><div><span class="n" aria-hidden="true"></span> <span class="of">${t.of}</span></div><div class="lv">${t.band[r.band]}</div><div class="gz" role="img" aria-label="${t.safeu}: ${score(r)}"><span></span><span></span><span></span><i></i></div><div class="do"><small>${t.todo}</small><b>${t.act[r.band][0]}</b>${t.act[r.band][1]}</div>`;
     moveRisk(score(r)); $("why").innerHTML = a.map(z => `<li><div><b>${t.R[z.group]}</b><small>${detail(z.group,b)}</small></div>${bar(z,m)}</li>`).join(""); moveReasons(a,m); $("wnote").textContent = a.some(z => z.group==="linked"||z.group==="card_past") ? t.hyp : "";
-  } catch { if (mine===turn) $("which").textContent = t.err; }
+  } catch { if (mine===turn) { $("out").classList.add("old"); $("which").classList.add("bad"); $("which").textContent = t.slow; setTimeout(() => { if (mine===turn) drawCheck(); },4000); } }
 }
 function drawOver() {
-  const t = T[L], c = D.curve[4], v = [num(D.payments),k$(D.fraud_usd),k$(c.stopped_usd),num(D.high_risk)], s = t.kpis(D,c);
-  $("kpis").innerHTML = v.map((x,i) => `<div class="kpi ${["","r","g","r"][i]}"><div><span>${t.kpi[i]}</span><b>${x}</b><small>${s[i]}</small></div></div>`).join("");
+  const t = T[L], c = D.curve[4], v = [k$(D.fraud_usd),k$(D.largest_usd),k$(c.stopped_usd),num(c.reviews)], s = t.kpis(D,c);
+  $("kpis").innerHTML = v.map((x,i) => `<div class="kpi ${["","","win",""][i]}"><div><span>${t.kpi[i]}</span><b>${x}</b><small>${s[i]}</small></div></div>`).join("");
   $("tbl").innerHTML = `<thead><tr>${t.tb.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${D.queue.map((p,i) => `<tr data-r="${i}"><td>${hh(p.tx.hour)}</td><td><button type="button">${usd(p.tx.amt)}</button></td><td>${score(p.result)}</td><td><span class="tag ${p.result.band}">${t.act[p.result.band][0]}</span></td></tr>`).join("")}</tbody>`;
   const one = (k,f,n) => `<div class="cmp ${k==="safe"?"low":"high"}"><h3>${n}</h3><ul>${t.cr(f).map(x => `<li>${x}</li>`).join("")}</ul><p class="r">${cmp[k]?`${t.score}: ${score(cmp[k])} ${t.of}. ${t.act[cmp[k].band][0]}`:""}</p><button type="button" data-c="${k}">${t.put}</button></div>`;
   $("cmp").innerHTML = one("safe",SAFE,t.safe)+one("bad",BAD,t.bad);
@@ -305,7 +321,7 @@ function drawOver() {
 }
 // One real day. Marked payments keep their own minute; the released ones are spread evenly inside their hour
 const COL = ["--green","--focus","--red"], css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-let grown = false, P = [], now = 0, run = false, tick = 0, pick = null, hit = [], day = 7;
+let grown = false, P = [], now = 170, run = false, tick = 0, pick = null, hit = [], day = 7;
 const clock = m => String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m%60)).padStart(2,"0"), life = () => +$("sp").value*2.1;
 function setLive() {
   P = D.live.marked.map(([t,b,f,a]) => ({t,b,f,a})); D.live.released_per_hour.forEach((n,h) => { for (let i=0;i<n;i++) P.push({t:h*60+60*(i+.5)/n,b:0}); });
@@ -318,7 +334,7 @@ function drawLive() {
 function paint() {
   const t = T[L], cv = $("cv"), g = cv.getContext("2d"), W = cv.clientWidth, H = cv.clientHeight, d = devicePixelRatio||1, S = life(); if (!W) return;
   if (cv.width!==Math.round(W*d) || cv.height!==Math.round(H*d)) { cv.width = Math.round(W*d); cv.height = Math.round(H*d); }
-  const ink = css("--ink"), soft = css("--soft"), col = COL.map(css), gx = W*.4, k = H/340, Y = [258*k,148*k,62*k], R = [54*k,22*k,18*k], small = W<520;
+  const ink = css("--ink"), soft = css("--soft"), col = COL.map(css), gx = W*.4, k = H/340, Y = [258*k,148*k,65*k], R = [54*k,22*k,14*k], small = W<520;
   g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,W,H); g.font = `600 15px ${css("--font")}`; g.fillStyle = soft; g.textAlign = "left"; g.fillText(t.pays,0,16);
   g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(gx,28); g.lineTo(gx,H-6); g.stroke(); g.fillStyle = ink; g.textAlign = "center"; g.fillText(t.mdl,gx,16); hit = [];
   for (const p of P) { const q = (now-p.t)/S; if (q<0) break; if (q>1) continue;
@@ -326,7 +342,7 @@ function paint() {
     g.globalAlpha = X>W*.94 ? Math.max(0,(W-X)/(W*.06)) : 1; g.fillStyle = X<gx ? css("--grey") : col[p.b]; g.beginPath(); g.arc(X,y,rad,0,7); g.fill();
     const s = (X-gx)/(W*.07); if (p.b && s>=0 && s<1 && !calm.matches) { g.globalAlpha = .55*(1-s); g.strokeStyle = col[p.b]; g.lineWidth = 2; g.beginPath(); g.arc(X,y,rad+16*(1-(1-s)**3),0,7); g.stroke(); g.globalAlpha = 1; }
     if (p.b && X>=gx) { hit.push([X,y,p]); if (p===pick) { g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.arc(X,y,rad+5,0,7); g.stroke(); } } }
-  g.globalAlpha = 1; g.textAlign = "right"; [2,1,0].forEach(b => { const w = g.measureText(t.lanes[b]).width, y = Y[b]-R[b]-8; g.fillStyle = css("--sheet"); g.globalAlpha = .88; g.fillRect(W-w-8,y-15,w+8,20); g.globalAlpha = 1; g.fillStyle = ink; g.fillText(t.lanes[b],W-2,y); });
+  g.globalAlpha = 1; g.textAlign = "right"; [2,1,0].forEach(b => { const w = g.measureText(t.lanes[b]).width, y = Y[b]-R[b]-(b===2?13:8); g.fillStyle = css("--sheet"); g.globalAlpha = .88; g.fillRect(W-w-8,y-15,w+8,20); g.globalAlpha = 1; g.fillStyle = ink; g.fillText(t.lanes[b],W-2,y); });
   const done = P.filter(p => p.t<=now-S*.4), m = done.filter(p => p.b), f = m.filter(p => p.f), v = [clock(Math.min(now,1439)),num(done.length),num(m.length),num(f.length)];
   if (!$("cnt").children.length || $("cnt").dataset.l!==L) { $("cnt").dataset.l = L; $("cnt").innerHTML = t.cnt.map(x => `<div><dt>${x}</dt><dd></dd></div>`).join(""); }
   $("cnt").querySelectorAll("dd").forEach((e,i) => e.textContent = v[i]); $("tm").value = Math.min(1440,now); cv.setAttribute("aria-label",t.cnt.map((x,i) => `${x}: ${v[i]}`).join(", "));
@@ -360,25 +376,39 @@ function moveReasons(a, m) {   // every reason bar starts from its previous leng
   $("why").querySelectorAll("li").forEach((li,i) => { const z = a[i], w = Math.abs(z.contribution)/m, o = old[z.group]; width[z.group] = w*Math.sign(z.contribution);
     if (o===undefined) rise(li); const from = o!==undefined && Math.sign(o)===Math.sign(z.contribution) ? Math.abs(o)/w : 0; if (Math.abs(from-1)>.01) go(li.querySelector(".lr i"),[{transform:`scaleX(${from})`},{transform:"none"}],450); });
 }
+function openView(v, push=true) {
+  view = v; if (view==="check") { last = 0; width = {}; }
+  if (push) history.pushState(null,"",`?lang=${L}#${view}`);
+  draw(); scrollTo(0,0); rise(document.querySelector(`[data-view="${view}"]`),200); if (view==="signs" && D) growSigns();
+}
+addEventListener("popstate",() => { const v = location.hash.slice(1)||"over"; if (T.az.nav[v] && v!==view) openView(v,false); });
+// A one-minute tour for someone who sees the page for the first time
+let step = -1;
+const SHOW = [() => { openView("over"); if (!run && !calm.matches) toggle(); }, () => { openView("check"); preset(SAFE); }, () => { if (view!=="check") openView("check"); preset(BAD); }, () => openView("queue"), () => openView("money")];
+function preset(f) { form = {...f}; base = null; row = -1; touched = new Set(Object.keys(f)); drawForm(); drawCheck(); }
+function drawTour() { const t = T[L]; $("tour").hidden = step<0; if (step<0) return; $("tt").textContent = t.steps[step]; $("tn").textContent = step===4 ? t.fin : t.nxt; $("tdots").innerHTML = t.steps.map((_,i) => `<i class="${i<=step?"on":""}"></i>`).join(""); }
+function tourTo(n) { step = n>4 ? -1 : n; if (step>=0) SHOW[step](); drawTour(); if (step>=0) { rise($("tour"),200); $("tn").focus({preventScroll:true}); } }
+$("start").addEventListener("click",() => { if (D) tourTo(0); }); $("tn").addEventListener("click",() => tourTo(step+1)); $("tx").addEventListener("click",() => tourTo(-1)); addEventListener("keydown",e => { if (e.key==="Escape" && step>=0) tourTo(-1); });
 const topOf = () => { if (innerWidth<=1120) $("check").scrollIntoView({block:"start"}); };
 function draw() {
   const t = T[L]; document.documentElement.lang = L; const hd = {over:[t.o_h,t.o_p],check:[t.f_h,t.f_p],queue:[t.q_h,D?t.q_p(D.day):""],signs:[t.s_h,t.s_p],money:[t.m_h,t.m_p]}[view]; document.title = "Fraud Detection: "+hd[0]; $("h1").textContent = hd[0]; $("hp").textContent = hd[1];
   document.querySelectorAll("[data-nav]").forEach(e => e.textContent = t.nav[e.dataset.nav]); document.querySelectorAll("[data-v]").forEach(b => b.dataset.v===view ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current")); document.querySelectorAll("[data-view]").forEach(e => e.hidden = e.dataset.view!==view);
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t[e.dataset.t]); document.querySelectorAll("[data-l]").forEach(b => b.setAttribute("aria-pressed",b.dataset.l===L));
-  $("foot").innerHTML = ["https://github.com/emiliaismailova3/fraud-detection-pipeline","/docs"].map((u,i) => `<a href="${u}">${t.foot[i]}</a>`).join("")+"<span>Emiliia Ismailova</span>";
+  $("foot").innerHTML = ["https://github.com/emiliaismailova3/fraud-detection-pipeline","/docs"].map((u,i) => `<a href="${u}">${t.foot[i]}</a>`).join("")+`<a href="https://www.linkedin.com/in/emiliya-ismailova">Emiliia Ismailova, LinkedIn</a><span>${t.src}</span>`;
   if (!D) return;
   $("lim").innerHTML = t.lim(D).map(s => `<li>${s}</li>`).join("");
   $("tab").innerHTML = `<table><tr>${t.th.map(h => `<th>${h}</th>`).join("")}</tr>${D.curve.map(c => `<tr><td>${c.share*100}%</td><td>${num(c.reviews)}</td><td>${num(c.stopped_usd)} USD</td><td>${num(c.random_usd)} USD</td><td>${num(c.fraud_found)}</td></tr>`).join("")}</table>`;
-  drawLive(); drawDays(); drawSim(); drawQueue(); drawSigns(); drawOver();
+  drawTour(); drawLive(); drawDays(); drawSim(); drawQueue(); drawSigns(); drawOver();
 }
 const near = e => { const b = $("hit").getBoundingClientRect(), v = .05*(e.clientX-b.left)/b.width; let j = 0; D.curve.forEach((c,i) => { if (Math.abs(c.share-v)<Math.abs(D.curve[j].share-v)) j = i; }); if (j!==cap) { cap = j; drawSim(); } };
 $("chart").addEventListener("pointermove",e => { if (D && e.target.id==="hit" && e.pointerType==="mouse") near(e); }); $("chart").addEventListener("click",e => { if (D && e.target.id==="hit") near(e); });
 $("cap").addEventListener("input",e => { cap = +e.target.value; if (D) drawSim(); });
 document.addEventListener("input",e => { const k = e.target.dataset.f; if (!k) return; const x = e.target.value, v = Number(x);
-  if (x==="" ? k!=="mean" : !(v>=0 && v<=Number(e.target.max||1)) || (k==="amt" && v<1)) return;   // wait until the number makes sense
-  form[k] = x==="" ? null : ["hour","link","past"].includes(k) ? Math.round(v) : v; touched.add(k); drawCheck(); });
+  const lo = k==="amt" ? 1 : 0, hi = Number(e.target.max||1);
+  if (x==="" ? k!=="mean" || e.target.validity.badInput : !(v>=lo && v<=hi)) { turn++; e.target.setAttribute("aria-invalid","true"); $("out").classList.add("old"); $("which").classList.add("bad"); $("which").textContent = T[L].rng(lo,hi,k==="amt"); return; }
+  e.target.removeAttribute("aria-invalid"); form[k] = x==="" ? null : ["hour","link","past"].includes(k) ? Math.round(v) : v; touched.add(k); drawCheck(); });
 document.addEventListener("click",e => { const b = e.target.closest("button"); if (!b) return; const s = b.dataset, phone = innerWidth<=880, show = () => phone && $("pay").scrollIntoView({block:"start"});
-  if (s.l) { L = s.l; history.replaceState(null,"",`?lang=${L}#${view}`); draw(); } if (s.v && s.v!==view) { view = s.v; if (view==="check") { last = 0; width = {}; } history.replaceState(null,"",`?lang=${L}#${view}`); draw(); scrollTo(0,0); rise(document.querySelector(`[data-view="${view}"]`),200); if (view==="signs" && D) growSigns(); } if (!D) return;
+  if (s.l) { L = s.l; history.replaceState(null,"",`?lang=${L}#${view}`); draw(); } if (s.v && s.v!==view) { openView(s.v); } if (!D) return;
   if (s.c) { form = {...(s.c==="safe"?SAFE:BAD)}; base = null; row = -1; touched = new Set(Object.keys(form)); drawForm(); drawCheck(); topOf(); }
   if (s.i) { sel = +s.i; drawQueue(); phone ? show() : document.querySelector(`[data-i="${sel}"]`).focus(); }
   if (s.a) { done[sel] = s.a; drawQueue(); rise(document.querySelector("#pay .res")); ($("next")||$("again")).focus({preventScroll:true}); }
@@ -390,7 +420,8 @@ document.addEventListener("click",e => { const tr = e.target.closest("tr[data-r]
   form = {amt:x.amt,mean:x.uid_prev_mean_amt===null?null:Math.round(x.uid_prev_mean_amt*100)/100,hour:x.uid_tx_last_1h||0,link:link(x),past:x.c13,card:x.card_risk,addr:x.address_missing?1:0,ip:x.ip_hidden?1:0}; drawForm(); drawCheck(); topOf(); });
 if (T.az.nav[location.hash.slice(1)]) view = location.hash.slice(1);
 draw();
-fetch("/dashboard-data").then(r => { if (!r.ok) throw 0; return r.json(); }).then(async d => { D = d; setLive(); draw(); if (!matchMedia("(prefers-reduced-motion:reduce)").matches && view==="over") toggle(); const all = new Set(Object.keys(SAFE)); [cmp.safe,cmp.bad] = await Promise.all([SAFE,BAD].map(f => ask(body(f,null,all)))); drawOver(); }).catch(() => { $("err").hidden = false; $("err").textContent = T[L].err; });
+const load = (left=8) => fetch("/dashboard-data").then(r => { if (!r.ok) throw 0; return r.json(); }).then(async d => { D = d; $("err").hidden = true; setLive(); draw(); if (!matchMedia("(prefers-reduced-motion:reduce)").matches && view==="over") toggle(); const all = new Set(Object.keys(SAFE)); [cmp.safe,cmp.bad] = await Promise.all([SAFE,BAD].map(f => ask(body(f,null,all)))); drawOver(); }).catch(() => { if (D) return; $("err").hidden = false; $("err").textContent = left ? T[L].slow : T[L].err; if (left) setTimeout(() => load(left-1),4000); });
+load();
 </script>
 </body>
 </html>

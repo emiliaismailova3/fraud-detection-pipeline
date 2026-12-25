@@ -9,6 +9,7 @@ suspicious and says what to do: release, ask for confirmation, or hold and call 
 <p align="center"><img src="reports/figures/demo_page.png" width="860" alt="Demo: one real day of payments sorted live by the model, and stolen money by day"></p>
 
 The demo replays one real day: 2,845 payments pass the model, which releases them, asks for confirmation or holds them, and at the end it says how many frauds it missed.
+With the same 893 checks a month, checking simply the largest payments would have saved $76k, the model $238k: three times more.
 You can also change any value of a payment and watch the risk and the reasons move, decide on 10 real payments like a fraud analyst, see which signs give a thief away, and move a slider to see how much money more checks save.
 Data: **590,540 real card payments** (IEEE-CIS / Vesta), foreign, published in 2019.
 

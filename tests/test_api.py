@@ -15,7 +15,7 @@ def test_health():
 def test_demo_page_is_served():
     response = client.get("/")
     assert response.status_code == 200
-    assert "Kart ödənişlərinin yoxlanması" in response.text
+    assert "Oğurlanmış kartla ödəyən oğrunu necə tutmaq olar?" in response.text
     assert "Card Fraud Risk Scoring" in client.get("/first-model").text
 
 

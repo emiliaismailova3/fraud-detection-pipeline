@@ -172,16 +172,22 @@ app = FastAPI(
 app.mount("/fonts", StaticFiles(directory=STATIC_DIR / "fonts"), name="fonts")
 
 
-@app.get("/", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def dashboard_page() -> FileResponse:
     """The dashboard: review capacity, a real queue of payments, the signs of fraud, a payment to try."""
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/preview.png", include_in_schema=False)
+def preview() -> FileResponse:
+    """The picture shown when someone shares the link."""
+    return FileResponse(STATIC_DIR / "preview.png")
 
 
 @app.get("/first-model", include_in_schema=False)
 def first_demo_page() -> FileResponse:
     """The original demo of the first model, kept for comparison."""
-    return FileResponse(STATIC_DIR / "first_model.html")
+    return FileResponse(STATIC_DIR / "first_model.html", headers={"Cache-Control": "no-cache"})
 
 
 def explain_fields(tx: dict) -> dict:
